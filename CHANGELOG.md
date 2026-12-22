@@ -1,0 +1,185 @@
+# CHANGELOG · StoryCast v6 (Mobile 3D Shader & Director Studio)
+
+> **Tệp bàn giao duy nhất cho AI và GitHub.** Chỉ cần gửi tệp `CHANGELOG.md` này cho AI viết truyện hoặc AI lập trình để nắm trọn kiến trúc, hợp đồng JSON Đạo Diễn (`storycast.director.v1`), tích hợp Rive (`.riv`) và các bộ prompt chuẩn.
+
+---
+
+## 1. Bản đồ kiến trúc & Lịch sử phiên bản
+
+| Phiên bản | Thay đổi chính | Trạng thái |
+|---|---|---|
+| **v6.0** | Xóa 3 cảnh vẽ 2D sơ sài của v5. Nâng cấp **3 Engine WebGL GLSL 3D chạy thẳng trên GPU điện thoại** (`orb3d`, `wave3d`, `circuit`) với bộ lọc bao biên âm thanh **35ms attack / 120ms release**, cảm biến nghiêng Gyroscope, tách riêng **Cảnh (Scene)** và **Cảm xúc (Mood)**. Tích hợp **Đạo diễn JSON (#3)**, **Rive State Machine Runtime (#5)**, **Âm thanh môi trường Web Audio Auto-Ducking + Rung xúc giác Haptics (#4)**, và **Xuất MP4 siêu tốc WebCodecs (`Mediabunny`)** tự lùi về `MediaRecorder` khi offline. | Bản hiện hành |
+| **v5.0** | Thêm khung dọc 9:16 + ngang 16:9 và quay xuất video `MediaRecorder`. | Đã thay bằng v6 |
+| **v4.0** | Thiết kế lại giao diện kính tối 3 màn hình (Đang nghe / Thư viện Chủ đề / Thêm tập), IndexedDB lưu offline, ưu tiên đường 0 đồng (Nạp Audio + Giọng Chrome). | Kế thừa trong v6 |
+| **v2–v3** | Bản PWA đầu tiên hỗ trợ PiP Canvas, nhúng 3 ảnh nền (`bg-rain.jpg`, `bg-ink.jpg`, `bg-cassette.jpg`). | Kế thừa tài nguyên |
+
+### Cấu trúc tệp triển khai (GitHub Pages / PWA)
+```text
+storycast-app/
+|-- index.html          Ứng dụng hoàn chỉnh (WebGL 3D Shaders + Director JSON + Rive + WebCodecs MP4 + IndexedDB)
+|-- sw.js               Service Worker v6 (Network-first cho HTML, Cache-first cho assets)
+|-- manifest.json       Cấu hình PWA / WebAPK chuẩn toàn màn hình
+|-- CHANGELOG.md        Hồ sơ kiến trúc, schema JSON và bộ Prompt Đạo Diễn cho AI
+`-- assets/
+    |-- bg-rain.jpg     Ảnh nền Mưa Đêm
+    |-- bg-ink.jpg      Ảnh nền Thủy Mặc
+    |-- bg-cassette.jpg Ảnh nền Cassette
+    |-- icon-192.png    Biểu tượng app 192x192
+    `-- icon-512.png    Biểu tượng app 512x512
+```
+
+**Lưu ý đóng gói APK Android:** Nếu đóng gói APK từ repo này, `MainActivity` phải mở thẳng toàn màn hình URL GitHub Pages (Trusted Web Activity / WebView toàn màn hình), **cấm** tạo màn hình trung gian hay giao diện nhập liệu Android gốc chen trước giao diện web.
+
+---
+
+## 2. Hợp đồng JSON Đạo Diễn (`storycast.director.v1`)
+
+App nhận **văn bản truyện thường** hoặc **1 khối JSON** dán thẳng vào ô nội dung ở tab **Thêm tập**.
+
+* **Không bắt buộc có `start`/`end`:** Nếu chỉ đưa văn bản + chỉ đạo cảnh mà chưa có mốc giây, StoryCast v6 tự chia thời lượng từng cảnh tỷ lệ theo trọng số ký tự trên tổng độ dài file audio (hoặc giọng Chrome). Nếu có `start`/`end` thật (tính bằng giây), app khóa chính xác theo từng giây.
+* **Các giá trị hợp lệ:**
+  * `ratio`: `"9:16"` (TikTok / Shorts) hoặc `"16:9"` (YouTube / Podcast).
+  * `ambient`: `"off"` | `"rain"` (mưa đêm) | `"drone"` (âm trầm linh dị). Tự nhỏ lại khi có tiếng người kể (Auto-Ducking).
+  * `scene`:
+    * `"orb3d"` — Khối cầu lỏng 3D Raymarching (WebGL) biến dạng theo sóng giọng & viền sáng Fresnel.
+    * `"wave3d"` — Lưới sóng không gian 3D holographic uốn lượn theo tần số âm thanh.
+    * `"circuit"` — Bảng vi mạch AI 3D phát xung năng lượng từ lõi chip theo từng từ đọc.
+    * `"rive"` — Chạy hoạt ảnh vector tương tác từ file `.riv` người dùng nạp (#5), tự đẩy biên độ giọng vào State Machine.
+    * `"rain"` | `"ink"` | `"cassette"` — 3 cảnh ảnh nền điện ảnh có sẵn kèm hạt chuyển động.
+  * `mood`: `"calm"` (xanh lam dịu) | `"mystic"` (tím lam huyền bí) | `"ominous"` (đỏ sẫm rợn người) | `"climax"` (cam lửa — vàng cao trào) | `"cyber"` (ngọc lục bảo — cyan công nghệ).
+  * `cameraZoom`: số từ `0.85` đến `1.45` (mặc định `1.0`).
+  * `emphasisWord`: 1–3 từ khóa đắt nhất trong câu để app phóng to và tô phát sáng riêng.
+  * `haptic`: `true` hoặc `false` (bật rung ngắn 35ms trên điện thoại tại cú hù / cao trào).
+  * `riveInput` *(chỉ dùng khi `scene: "rive"`)*: mức cường độ gợi ý `0..100` hoặc tên trạng thái.
+  * `riveTrigger` *(chỉ dùng khi `scene: "rive"`)*: tên Trigger trong file `.riv` cần kích hoạt lúc vào cảnh (ví dụ `"pulse"`, `"hit"`, `"blink"`).
+
+### Ví dụ JSON hợp lệ tối thiểu
+```json
+{
+  "schema": "storycast.director.v1",
+  "title": "Chương 1 — Cổ Trạch Trạch U",
+  "topic": "Linh dị",
+  "ratio": "9:16",
+  "ambient": "drone",
+  "scenes": [
+    {
+      "text": "Cuối con dốc đổ xuống vùng đất trũng tên là Trạch U, có một tòa cổ trạch lưng tựa bãi tha ma.",
+      "scene": "orb3d",
+      "mood": "mystic",
+      "cameraZoom": 1.0,
+      "emphasisWord": "Trạch U",
+      "haptic": false
+    },
+    {
+      "text": "Hễ sang canh ba, gió lạnh từ những ngôi mộ hoang lại lùa qua khe cửa buốt tận sống lưng.",
+      "scene": "circuit",
+      "mood": "ominous",
+      "cameraZoom": 1.18,
+      "emphasisWord": "buốt tận sống lưng",
+      "haptic": true
+    }
+  ]
+}
+```
+
+---
+
+## 3. Bộ 3 Prompt chuẩn hướng dẫn AI viết truyện & chèn kịch bản Video Đạo Diễn
+
+### Prompt A — Kiểu Đạo Diễn #3 (Chỉ dùng 3D WebGL Shaders & Ảnh nền có sẵn — Dễ dùng nhất)
+Copy nguyên khung này dán cho AI (Gemini / ChatGPT / Claude) kèm ý tưởng hoặc chương truyện của bạn:
+
+```text
+Bạn là tác giả kiêm đạo diễn hình ảnh cho ứng dụng StoryCast v6.
+Nhiệm vụ: Từ chủ đề hoặc đoạn truyện tôi cung cấp, hãy viết/biên tập thành kịch bản nghe podcast cuốn hút và xuất ra DUY NHẤT 1 khối JSON UTF-8 hợp lệ theo schema "storycast.director.v1" (không giải thích, không thêm lời mở đầu).
+
+QUY TẮC ĐẠO DIỄN (#3):
+1. Chia truyện thành các phân cảnh ngắn 15–35 từ mỗi phần tử trong mảng "scenes" để nhịp hình đổi mượt, không bị đơ một cảnh quá lâu.
+2. Chỉ dùng các giá trị "scene" hợp lệ:
+   - "orb3d": dẫn truyện nội tâm, mở đầu, mô tả không gian bí ẩn.
+   - "wave3d": đoạn kể trôi chảy, hồi tưởng, di chuyển, không gian rộng.
+   - "circuit": đoạn phân tích quy tắc, suy luận, dị tượng kỳ quặc, cao trào giật gân.
+   - "rain" | "ink" | "cassette": xen kẽ khi chuyển bối cảnh đời thực, cổ trang hoặc hồi ức.
+3. Gán "mood" khớp cảm xúc từng câu: "calm" | "mystic" | "ominous" | "climax" | "cyber".
+4. Chỉnh "cameraZoom" tăng dần (1.0 -> 1.15 -> 1.3) ở các câu dồn dập; đặt "haptic": true CHỈ ở 1–3 cú twist hoặc điểm giật mình đắt nhất (không lạm dụng).
+5. Chọn đúng 1 cụm 1–3 chữ đắt giá nhất trong "text" điền vào "emphasisWord" (phải khớp chính xác chữ có trong "text").
+6. Không tự bịa mốc thời gian "start"/"end" trừ khi tôi cung cấp file SRT/LRC thật.
+
+ĐỊNH DẠNG ĐẦU RA BẮT BUỘC:
+{
+  "schema": "storycast.director.v1",
+  "title": "Tên chương ngắn gọn",
+  "topic": "Linh dị",
+  "ratio": "9:16",
+  "ambient": "drone",
+  "scenes": [
+    {
+      "text": "Nội dung câu truyện tiếng Việt đầy đủ dấu",
+      "scene": "orb3d",
+      "mood": "mystic",
+      "cameraZoom": 1.0,
+      "emphasisWord": "từ khóa",
+      "haptic": false
+    }
+  ]
+}
+```
+
+---
+
+### Prompt B — Kiểu Đạo Diễn #5 (Chuyên điều khiển hoạt ảnh Vector Rive `.riv`)
+Dùng khi bạn đã nạp sẵn 1 tệp hoạt ảnh `.riv` (như `hud.riv`, `fire_fx.riv`, `atmosphere.riv`, nhân vật hoặc mắt biểu cảm) vào StoryCast v6:
+
+```text
+Bạn là đạo diễn hoạt ảnh tương tác Rive cho StoryCast v6.
+Nhiệm vụ: Chuyển đoạn truyện tôi đưa thành DUY NHẤT 1 khối JSON "storycast.director.v1" tập trung điều khiển cảnh Rive ("scene": "rive").
+
+THÔNG TIN TỆP RIVE CỦA TÔI (điền trước khi gửi):
+- Tên tệp .riv: [ví dụ: hud.riv]
+- Danh sách Trigger có sẵn (nếu biết): [ví dụ: pulse, alert, hit]
+
+QUY TẮC ĐẠO DIỄN (#5):
+1. Đặt "scene": "rive" cho các cảnh trung tâm.
+2. Đặt "riveInput" (số 0 đến 100) để điều chỉnh mức độ hoạt động cơ bản của hoạt ảnh theo nhịp truyện (nhẹ nhàng: 20–35, căng thẳng: 60–80, cao trào: 95–100).
+3. Chỉ điền "riveTrigger" tại đúng câu có biến cố bất ngờ; các câu thường để chuỗi rỗng "".
+4. Luôn gán "mood" ("calm" | "mystic" | "ominous" | "climax" | "cyber") để màu chữ và ánh nền đổi đồng bộ cùng nhân vật Rive, và điền "emphasisWord" khớp chính xác chữ trong "text".
+5. Trả duy nhất 1 khối JSON chuẩn, không giải thích ngoài lề.
+```
+
+---
+
+### Prompt C — Đạo Diễn Tổng Hợp (#3 + #5 Kết Hợp Cả 2 — Chuẩn Sản Xuất Shorts/Reels Cao Cấp)
+Kết hợp linh hoạt **3D WebGL Shaders** (dẫn bối cảnh + cao trào) và **Rive Vector State Machine** (nhân vật/biểu tượng tương tác ở các điểm nhấn):
+
+```text
+Bạn là tổng đạo diễn video kể chuyện cho StoryCast v6 (kết hợp WebGL 3D Shaders #3 và Rive Vector #5).
+Hãy viết/biên tập đoạn truyện tôi cung cấp thành kịch bản hoàn chỉnh và trả về DUY NHẤT 1 khối JSON chuẩn "storycast.director.v1" (không markdown thừa, không giải thích).
+
+CHIẾN LƯỢC PHỐI CẢNH (#3 + #5):
+1. Mở đầu (Hook 3–5 giây đầu): Chọn "orb3d" hoặc "circuit" với "cameraZoom": 1.2, "mood": "ominous" hoặc "climax", chọn "emphasisWord" gây tò mò mạnh.
+2. Dẫn chuyện & Xây không khí: Luân phiên "orb3d" (nội tâm), "wave3d" (diễn tiến), "ink"/"rain" (chuyển cảnh không gian) với "mood" biến thiên dần từ "calm"/"mystic" sang "ominous".
+3. Cảnh điểm nhấn tương tác Rive (#5): Ở 2–3 đoạn đối thoại hoặc biến cố trung tâm, chuyển sang "scene": "rive", truyền "riveInput" (30–100) và "riveTrigger" (nếu khớp hành động mạnh) kèm "haptic": true.
+4. Nhịp cắt: Mỗi phần tử trong "scenes" dài 12–30 từ. Không lặp cùng 1 "scene" quá 2 lần liên tiếp.
+5. Nếu người dùng không gửi mốc giây thật, KHÔNG tự bịa "start"/"end" (app sẽ tự đồng bộ theo giọng đọc).
+
+CẤU TRÚC JSON BẮT BUỘC:
+{
+  "schema": "storycast.director.v1",
+  "title": "Tên tập",
+  "topic": "Linh dị",
+  "ratio": "9:16",
+  "ambient": "rain",
+  "scenes": [
+    {
+      "text": "Câu thoại / lời kể",
+      "scene": "orb3d",
+      "mood": "mystic",
+      "cameraZoom": 1.05,
+      "emphasisWord": "cụm nhấn",
+      "haptic": false,
+      "riveInput": 40,
+      "riveTrigger": ""
+    }
+  ]
+}
+```

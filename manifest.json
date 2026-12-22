@@ -1,0 +1,31 @@
+{
+  "id": "/?source=pwa",
+  "name": "StoryCast — 3D Shader & Director Podcast",
+  "short_name": "StoryCast",
+  "description": "Nghe truyện giọng Gemini dạng Podcast chạy nền với cửa sổ nổi PiP và phụ đề động.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#040407",
+  "theme_color": "#040407",
+  "categories": [
+    "entertainment",
+    "books",
+    "music"
+  ],
+  "icons": [
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

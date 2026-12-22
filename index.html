@@ -1,0 +1,2659 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#040407" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png" />
+  <title>StoryCast v6</title>
+  <style>
+    :root {
+      --bg: #040407;
+      --glass: rgba(18, 18, 26, 0.74);
+      --glass-strong: rgba(26, 26, 36, 0.92);
+      --border: rgba(255, 255, 255, 0.085);
+      --border-hi: rgba(255, 255, 255, 0.17);
+      --text: #f5f5f7;
+      --muted: #8b8b9e;
+      --accent: #a855f7;
+      --accent-glow: rgba(168, 85, 247, 0.28);
+      --danger: #f87171;
+      --ok: #4ade80;
+    }
+    body[data-mood="calm"]    { --accent: #38bdf8; --accent-glow: rgba(56, 189, 248, 0.26); }
+    body[data-mood="mystic"]  { --accent: #a855f7; --accent-glow: rgba(168, 85, 247, 0.28); }
+    body[data-mood="ominous"] { --accent: #ef4444; --accent-glow: rgba(239, 68, 68, 0.28); }
+    body[data-mood="climax"]  { --accent: #f97316; --accent-glow: rgba(249, 115, 22, 0.30); }
+    body[data-mood="cyber"]   { --accent: #10b981; --accent-glow: rgba(16, 185, 129, 0.26); }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      overscroll-behavior-y: contain;
+      min-height: 100dvh;
+    }
+
+    .ambient-bg {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background:
+        radial-gradient(ellipse 88% 45% at 50% 6%, var(--accent-glow), transparent 72%),
+        radial-gradient(circle at 82% 88%, rgba(255,255,255,0.03), transparent 50%);
+      transition: background 0.55s ease;
+    }
+
+    .app-shell {
+      position: relative; z-index: 1;
+      max-width: 520px; margin: 0 auto;
+      padding: max(env(safe-area-inset-top, 12px), 12px) 15px calc(env(safe-area-inset-bottom, 16px) + 94px);
+    }
+
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 12px; gap: 8px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img {
+      width: 30px; height: 30px; border-radius: 9px;
+      border: 1px solid var(--border-hi);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    }
+    .brand-title { font-size: 16.5px; font-weight: 800; letter-spacing: -0.025em; }
+    .brand-sub { font-size: 10.5px; color: var(--muted); display: block; margin-top: -1px; letter-spacing: 0.02em; }
+    .header-actions { display: flex; align-items: center; gap: 6px; }
+    .chip-btn {
+      background: var(--glass);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px; padding: 6.5px 11px;
+      font-size: 11.5px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+      transition: 0.16s;
+    }
+    .chip-btn:active { transform: scale(0.95); }
+    .chip-btn.accent { background: var(--accent-glow); border-color: var(--accent); color: #fff; }
+    .install-btn { display: none; }
+
+    .warn-banner {
+      display: none;
+      background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.42);
+      color: #fecaca; border-radius: 14px; padding: 10px 12px;
+      font-size: 12px; line-height: 1.45; margin-bottom: 12px;
+    }
+
+    .view { display: none; animation: fadeIn 0.2s ease; }
+    .view.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Cinema Stage */
+    .stage-wrap { display: flex; justify-content: center; }
+    .stage-frame {
+      position: relative; width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 22px; overflow: hidden;
+      background: #000;
+      border: 1px solid var(--border-hi);
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.78), 0 0 44px -10px var(--accent-glow);
+      transition: width 0.25s ease, aspect-ratio 0.25s ease, box-shadow 0.45s ease;
+    }
+    .stage-frame.vertical { width: 66%; aspect-ratio: 9 / 16; }
+    canvas#stage { width: 100%; height: 100%; display: block; }
+
+    .stage-overlay-top {
+      position: absolute; top: 10px; left: 10px; right: 10px;
+      display: flex; justify-content: space-between; align-items: center;
+      pointer-events: none; gap: 6px;
+    }
+    .stage-tag {
+      pointer-events: auto;
+      background: rgba(5, 5, 10, 0.62);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: rgba(255,255,255,0.92);
+      padding: 5px 10px; border-radius: 999px;
+      font-size: 10.5px; font-weight: 700;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .stage-tag.rec {
+      background: rgba(220, 38, 38, 0.88);
+      border-color: #fca5a5; color: #fff;
+      animation: recBlink 1s infinite;
+    }
+    @keyframes recBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+    .stage-corner-btns { display: flex; gap: 5px; pointer-events: auto; flex-shrink: 0; }
+    .stage-mini-btn {
+      background: rgba(5, 5, 10, 0.68);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      color: #fff; border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 999px; padding: 5px 10px;
+      font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+
+    .scroll-strip {
+      display: flex; gap: 7px; overflow-x: auto;
+      padding: 11px 0 4px; scrollbar-width: none;
+    }
+    .scroll-strip::-webkit-scrollbar { display: none; }
+
+    .scene-chip {
+      flex: 0 0 auto;
+      display: flex; align-items: center; gap: 7px;
+      background: var(--glass); border: 1px solid var(--border);
+      color: var(--muted); border-radius: 14px;
+      padding: 6px 11px 6px 6px; font-size: 12px; font-weight: 700;
+      cursor: pointer; transition: 0.16s;
+    }
+    .scene-chip .thumb {
+      width: 24px; height: 24px; border-radius: 8px;
+      object-fit: cover; display: block; border: 1px solid rgba(255,255,255,0.14);
+    }
+    .scene-chip .dot-thumb {
+      width: 24px; height: 24px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; color: #fff; border: 1px solid rgba(255,255,255,0.2);
+    }
+    .scene-chip.active { background: var(--accent-glow); border-color: var(--accent); color: #fff; }
+
+    .mood-bar {
+      display: flex; align-items: center; gap: 6px; overflow-x: auto;
+      padding: 4px 0 2px; scrollbar-width: none;
+    }
+    .mood-bar::-webkit-scrollbar { display: none; }
+    .mood-pill {
+      flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+      color: var(--muted); border-radius: 999px; padding: 5px 10px;
+      font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .mood-pill .m-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .mood-pill.active { background: rgba(255,255,255,0.12); color: #fff; border-color: var(--border-hi); }
+
+    .glass-card {
+      background: var(--glass);
+      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border); border-radius: 22px;
+      padding: 15px; margin-top: 10px;
+    }
+
+    .np-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .np-meta { min-width: 0; flex: 1; }
+    .np-topic {
+      display: inline-block; font-size: 10.5px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); margin-bottom: 2px;
+    }
+    .np-title {
+      font-size: 15.5px; font-weight: 700; letter-spacing: -0.02em;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .np-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .mini-act {
+      background: rgba(255,255,255,0.06); color: var(--text);
+      border: 1px solid var(--border); border-radius: 11px;
+      padding: 7px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+    .mini-act.saved { background: rgba(74, 222, 128, 0.14); border-color: rgba(74, 222, 128, 0.45); color: #86efac; }
+    .mini-act.rec-active { background: rgba(239, 68, 68, 0.24); border-color: #ef4444; color: #fecaca; }
+    .mini-act:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .scrub-wrap { margin-top: 12px; }
+    input[type="range"].scrub {
+      -webkit-appearance: none; appearance: none;
+      width: 100%; height: 5px; border-radius: 999px;
+      background: rgba(255,255,255,0.14); outline: none;
+    }
+    input[type="range"].scrub::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 14px; height: 14px; border-radius: 50%;
+      background: #fff; box-shadow: 0 0 12px var(--accent); cursor: pointer;
+    }
+    .time-row {
+      display: flex; justify-content: space-between;
+      font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 6px;
+    }
+
+    .transport {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-top: 10px; padding: 0 4px;
+    }
+    .t-btn {
+      background: transparent; color: rgba(255,255,255,0.88);
+      border: none; border-radius: 50%;
+      width: 44px; height: 44px; font-size: 14px; font-weight: 700;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: 0.14s;
+    }
+    .t-btn:active { transform: scale(0.9); background: rgba(255,255,255,0.08); }
+    .t-btn.play-main {
+      width: 60px; height: 60px; background: #fff; color: #050507;
+      font-size: 20px; box-shadow: 0 10px 28px rgba(0,0,0,0.5), 0 0 26px var(--accent-glow);
+    }
+
+    .sub-tools {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 6px; margin-top: 12px; padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .tool-pill {
+      background: rgba(255,255,255,0.05); color: #d4d4e0;
+      border: 1px solid var(--border); border-radius: 11px;
+      padding: 8px 4px; font-size: 11px; font-weight: 700;
+      cursor: pointer; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tool-pill.on { background: var(--accent-glow); border-color: var(--accent); color: #fff; }
+
+    .export-progress {
+      display: none; margin-top: 10px;
+      background: rgba(255,255,255,0.07); border-radius: 999px; height: 6px; overflow: hidden;
+    }
+    .export-progress-fill {
+      height: 100%; width: 0%; background: var(--accent); transition: width 0.12s linear;
+    }
+
+    .status-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-top: 10px; font-size: 12px; color: var(--muted); line-height: 1.4;
+    }
+    .status-bar.ok { color: var(--ok); }
+    .status-bar.err { color: var(--danger); }
+    .cancel-chip {
+      display: none; background: rgba(248,113,113,0.16); color: #fca5a5;
+      border: 1px solid rgba(248,113,113,0.45); border-radius: 999px;
+      padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+    }
+
+    /* Library */
+    .sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 8px; }
+    .sec-title { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+    .topic-pill {
+      flex: 0 0 auto; background: var(--glass); color: var(--muted);
+      border: 1px solid var(--border); border-radius: 999px;
+      padding: 7px 14px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .topic-pill.active { background: #fff; color: #050507; border-color: #fff; }
+    .topic-pill.add-topic { border-style: dashed; color: var(--accent); }
+
+    .playlist-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--glass); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px 13px; margin: 10px 0 12px; font-size: 12.5px;
+    }
+    .ep-grid { display: flex; flex-direction: column; gap: 10px; }
+    .ep-card {
+      display: flex; align-items: center; gap: 12px;
+      background: var(--glass); border: 1px solid var(--border);
+      border-radius: 18px; padding: 10px; transition: 0.15s;
+    }
+    .ep-card.playing { border-color: var(--accent); background: linear-gradient(135deg, var(--accent-glow), var(--glass)); }
+    .ep-cover {
+      width: 56px; height: 56px; border-radius: 13px; object-fit: cover; flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.14); cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; font-weight: 800; color: #fff;
+    }
+    .ep-body { min-width: 0; flex: 1; cursor: pointer; }
+    .ep-badges { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; flex-wrap: wrap; }
+    .badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,0.08); color: #d4d4df; }
+    .badge.topic { background: var(--accent-glow); color: #fff; }
+    .badge.audio { background: rgba(74, 222, 128, 0.15); color: #86efac; }
+    .badge.dir   { background: rgba(250, 204, 21, 0.16); color: #fde047; }
+    .ep-name { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ep-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .ep-btns { display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
+    .ep-mini {
+      background: rgba(255,255,255,0.06); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 5px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .ep-mini.del { color: var(--danger); }
+    .empty-state {
+      text-align: center; padding: 34px 16px;
+      background: var(--glass); border: 1px dashed var(--border-hi);
+      border-radius: 20px; color: var(--muted); font-size: 13px; line-height: 1.5;
+    }
+
+    /* Studio */
+    .field-lbl {
+      display: block; font-size: 10.5px; font-weight: 800; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;
+    }
+    input[type="text"], input[type="password"], select, textarea {
+      width: 100%; background: rgba(6, 6, 12, 0.82);
+      color: var(--text); border: 1px solid var(--border-hi);
+      border-radius: 13px; padding: 10.5px 12px;
+      font-size: 13.5px; font-family: inherit; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    textarea { min-height: 135px; resize: vertical; line-height: 1.5; }
+    textarea.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .row-gap { margin-bottom: 12px; }
+
+    .cta-btn {
+      width: 100%; border: none; border-radius: 14px;
+      padding: 13px 14px; font-size: 13.5px; font-weight: 800;
+      cursor: pointer; transition: 0.15s;
+    }
+    .cta-btn:active { transform: scale(0.98); }
+    .cta-btn.primary { background: #fff; color: #050507; }
+    .cta-btn.accent { background: var(--accent); color: #fff; }
+    .cta-btn.ghost { background: rgba(255,255,255,0.06); color: #fff; border: 1px solid var(--border-hi); }
+    .cta-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .drop-file {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; padding: 12px; background: rgba(255,255,255,0.04);
+      border: 1.5px dashed var(--border-hi); border-radius: 14px;
+      font-size: 12.5px; font-weight: 700; color: #e4e4ee; cursor: pointer; text-align: center;
+    }
+    .drop-file.has-file { border-style: solid; border-color: var(--ok); background: rgba(74, 222, 128, 0.1); color: #bbf7d0; }
+    .drop-file input { display: none; }
+
+    .mode-switch {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      background: rgba(0,0,0,0.38); border: 1px solid var(--border);
+      border-radius: 14px; padding: 4px; margin-bottom: 12px;
+    }
+    .mode-opt {
+      background: transparent; color: var(--muted); border: none;
+      border-radius: 10px; padding: 10px 6px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+    .mode-opt.active { background: var(--glass-strong); color: #fff; }
+
+    details.adv {
+      margin-top: 12px; background: var(--glass);
+      border: 1px solid var(--border); border-radius: 18px; padding: 12px 14px;
+    }
+    details.adv summary {
+      font-size: 13px; font-weight: 700; color: #d4d4e0; cursor: pointer;
+      list-style: none; display: flex; justify-content: space-between; align-items: center;
+    }
+    details.adv[open] summary { margin-bottom: 12px; }
+    .hint { font-size: 11.5px; color: var(--muted); margin-top: 5px; line-height: 1.4; }
+
+    .json-pill {
+      display: inline-block; font-size: 10.5px; font-weight: 700;
+      padding: 2px 8px; border-radius: 999px; margin-left: 6px;
+      background: rgba(250, 204, 21, 0.16); color: #fde047;
+    }
+
+    .bottom-dock {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: max(env(safe-area-inset-bottom, 12px), 12px);
+      width: min(calc(100% - 28px), 480px); z-index: 50;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      background: rgba(14, 14, 22, 0.88);
+      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border-hi); border-radius: 22px; padding: 6px;
+      box-shadow: 0 14px 40px rgba(0,0,0,0.68);
+    }
+    .dock-btn {
+      background: transparent; border: none; color: var(--muted);
+      border-radius: 16px; padding: 9px 4px;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: 11px; font-weight: 700; cursor: pointer; transition: 0.16s;
+    }
+    .dock-btn .ico { font-size: 17px; line-height: 1; }
+    .dock-btn.active { background: rgba(255,255,255,0.11); color: #fff; }
+
+    .hidden-media { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; bottom: 0; right: 0; }
+  </style>
+</head>
+<body data-mood="mystic">
+  <div class="ambient-bg"></div>
+
+  <div class="app-shell">
+    <!-- Header -->
+    <div class="header">
+      <div class="brand">
+        <img src="./assets/icon-192.png" alt="StoryCast" />
+        <div>
+          <span class="brand-title">StoryCast</span>
+          <span class="brand-sub">3D Shader · Director · v6</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="chip-btn" id="btnAmbient">Nền: Tắt</button>
+        <button class="chip-btn" id="btnSleep">Ngủ</button>
+        <button class="chip-btn accent" id="btnPipTop">PiP</button>
+        <button class="chip-btn install-btn" id="btnInstall">Cài</button>
+      </div>
+    </div>
+
+    <div class="warn-banner" id="webviewWarn">
+      Đang mở trong WebView nhúng nên PiP, Giọng Chrome và Xuất MP4 có thể bị chặn. Bấm dấu 3 chấm góc trên -> chọn <b>Mở bằng Chrome</b>.
+    </div>
+
+    <!-- ==================== VIEW 1: PLAYER & 3D GPU STAGE ==================== -->
+    <section class="view active" id="view-player">
+      <div class="stage-wrap">
+        <div class="stage-frame" id="stageFrame">
+          <canvas id="stage" width="960" height="540"></canvas>
+          <div class="stage-overlay-top">
+            <span class="stage-tag" id="stageBadge">Khối Cầu 3D · 16:9</span>
+            <div class="stage-corner-btns">
+              <button class="stage-mini-btn" id="btnRatio">9:16 Dọc</button>
+              <button class="stage-mini-btn" id="btnPip">PiP</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 7 Scenes: 3 GPU 3D Shaders + Rive (#5) + 3 Custom Ambient Scenes -->
+      <div class="scroll-strip">
+        <button class="scene-chip active" data-scene="orb3d">
+          <span class="dot-thumb" style="background:radial-gradient(circle at 35% 35%,#e879f9,#7c3aed 55%,#090514);">◎</span>Cầu 3D
+        </button>
+        <button class="scene-chip" data-scene="wave3d">
+          <span class="dot-thumb" style="background:linear-gradient(135deg,#0284c7,#22d3ee,#020617);">〰</span>Sóng 3D
+        </button>
+        <button class="scene-chip" data-scene="circuit">
+          <span class="dot-thumb" style="background:linear-gradient(135deg,#059669,#10b981,#030b0a);">❖</span>Vi Mạch AI
+        </button>
+        <button class="scene-chip" data-scene="rive">
+          <span class="dot-thumb" style="background:linear-gradient(135deg,#f43f5e,#fb923c,#1a0610);">✦</span>Rive (.riv)
+        </button>
+        <button class="scene-chip" data-scene="rain">
+          <img class="thumb" src="./assets/bg-rain.jpg" alt="" />Mưa Đêm
+        </button>
+        <button class="scene-chip" data-scene="ink">
+          <img class="thumb" src="./assets/bg-ink.jpg" alt="" />Thủy Mặc
+        </button>
+        <button class="scene-chip" data-scene="cassette">
+          <img class="thumb" src="./assets/bg-cassette.jpg" alt="" />Cassette
+        </button>
+      </div>
+
+      <!-- Mood / Emotion Strip (Decoupled from State!) -->
+      <div class="mood-bar">
+        <button class="mood-pill active" data-mood="mystic"><span class="m-dot" style="background:#a855f7;"></span>Huyền bí</button>
+        <button class="mood-pill" data-mood="calm"><span class="m-dot" style="background:#38bdf8;"></span>Êm dịu</button>
+        <button class="mood-pill" data-mood="ominous"><span class="m-dot" style="background:#ef4444;"></span>Linh dị</button>
+        <button class="mood-pill" data-mood="climax"><span class="m-dot" style="background:#f97316;"></span>Cao trào</button>
+        <button class="mood-pill" data-mood="cyber"><span class="m-dot" style="background:#10b981;"></span>AI / Cyber</button>
+      </div>
+
+      <!-- Glass Player Card -->
+      <div class="glass-card">
+        <div class="np-header">
+          <div class="np-meta">
+            <span class="np-topic" id="npTopic">Linh dị · Tự động đổi cảm xúc</span>
+            <div class="np-title" id="npTitle">Chạm Thêm tập hoặc bấm ▶ nghe thử</div>
+          </div>
+          <div class="np-actions">
+            <button class="mini-act" id="btnSaveCurrent">Lưu</button>
+            <button class="mini-act" id="btnExportVideo">Xuất MP4</button>
+          </div>
+        </div>
+
+        <div class="scrub-wrap">
+          <input type="range" class="scrub" id="seekBar" min="0" max="1000" value="0" />
+          <div class="time-row">
+            <span id="curTime">00:00</span>
+            <span id="durTime">00:00</span>
+          </div>
+        </div>
+
+        <div class="transport">
+          <button class="t-btn" id="btnPrevEp" title="Tập trước">⏮</button>
+          <button class="t-btn" id="btnBack">-15s</button>
+          <button class="t-btn play-main" id="btnPlay">▶</button>
+          <button class="t-btn" id="btnFwd">+15s</button>
+          <button class="t-btn" id="btnNextEp" title="Tập kế">⏭</button>
+        </div>
+
+        <div class="sub-tools">
+          <button class="tool-pill" id="btnSpeed">1.0x</button>
+          <button class="tool-pill on" id="btnTypoStyle">Kinetic</button>
+          <button class="tool-pill on" id="btnHaptic">Rung: Bật</button>
+          <button class="tool-pill" id="btnRiveQuick">Nạp .riv</button>
+          <input type="file" id="riveFileQuick" accept=".riv" style="display:none;" />
+        </div>
+
+        <div class="export-progress" id="exportProgress"><div class="export-progress-fill" id="exportProgressFill"></div></div>
+
+        <div class="status-bar" id="statusBar">
+          <span id="statusText">WebGL 3D GPU sẵn sàng. Nghiêng điện thoại để xem chiều sâu 3D.</span>
+          <button class="cancel-chip" id="btnCancel">Hủy</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: LIBRARY & TOPICS ==================== -->
+    <section class="view" id="view-library">
+      <div class="sec-head">
+        <div class="sec-title">Thư viện Podcast</div>
+        <button class="chip-btn accent" id="btnGoAdd">+ Tập mới</button>
+      </div>
+
+      <div class="scroll-strip" id="topicStrip" style="padding-top:2px;"></div>
+
+      <div class="playlist-bar">
+        <span id="libSummary">0 tập trong danh sách</span>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;">
+          <input type="checkbox" id="chkAutoNext" checked style="width:auto;accent-color:var(--accent);" />
+          Tự phát tập tiếp
+        </label>
+      </div>
+
+      <div class="ep-grid" id="epList"></div>
+    </section>
+
+    <!-- ==================== VIEW 3: STUDIO / DIRECTOR JSON / RIVE ==================== -->
+    <section class="view" id="view-studio">
+      <div class="sec-head">
+        <div class="sec-title">Studio & Đạo Diễn</div>
+        <div style="display:flex;gap:6px;">
+          <button class="chip-btn" id="btnLoadDemoJson">Mẫu JSON</button>
+          <button class="chip-btn accent" id="btnPaste">Dán</button>
+        </div>
+      </div>
+
+      <div class="glass-card" style="margin-top:0;">
+        <div class="mode-switch">
+          <button class="mode-opt active" data-source="audio">1. Nạp File Audio (Xuất MP4)</button>
+          <button class="mode-opt" data-source="chrome">2. Giọng Chrome (0s Free)</button>
+        </div>
+
+        <div class="row-gap">
+          <label class="field-lbl" for="epTitleInput">Tên chương / Tập podcast</label>
+          <input type="text" id="epTitleInput" placeholder="VD: Chương 1 — Cổ trạch Trạch U" />
+        </div>
+
+        <div class="grid-2 row-gap">
+          <div>
+            <label class="field-lbl" for="epTopicSelect">Chủ đề / Playlist</label>
+            <select id="epTopicSelect"></select>
+          </div>
+          <div>
+            <label class="field-lbl" for="epSceneSelect">Cảnh nền mặc định</label>
+            <select id="epSceneSelect">
+              <option value="orb3d">Khối Cầu Lỏng 3D (GPU)</option>
+              <option value="wave3d">Lưới Sóng 3D (GPU)</option>
+              <option value="circuit">Vi Mạch AI (GPU)</option>
+              <option value="rive">Rive Vector (.riv)</option>
+              <option value="rain">Mưa Đêm</option>
+              <option value="ink">Thủy Mặc</option>
+              <option value="cassette">Cassette</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="panel-audio" class="row-gap">
+          <label class="field-lbl">File âm thanh (.wav, .mp3, .m4a — hỗ trợ Xuất MP4 siêu tốc)</label>
+          <label class="drop-file" id="audioDropLabel">
+            <span id="audioDropText">Chọn file Audio để lưu vào Thư viện</span>
+            <input type="file" id="audioFileInput" accept="audio/*" />
+          </label>
+        </div>
+
+        <div id="panel-chrome" style="display:none;" class="row-gap">
+          <div class="grid-2">
+            <div>
+              <label class="field-lbl" for="chromeVoiceSelect">Giọng tiếng Việt trên máy</label>
+              <select id="chromeVoiceSelect"><option value="">Mặc định Google Tiếng Việt</option></select>
+            </div>
+            <div>
+              <label class="field-lbl" for="chromePitch">Cao độ giọng: <span id="pitchVal">1.00</span></label>
+              <input type="range" class="scrub" id="chromePitch" min="0.7" max="1.25" step="0.05" value="1.0" style="margin-top:12px;" />
+            </div>
+          </div>
+          <div class="hint">Nghe liền 0 đồng không cần API Key. Muốn xuất file MP4 có tiếng, chọn tab Nạp File Audio.</div>
+        </div>
+
+        <div class="row-gap">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <label class="field-lbl" for="storyText" style="margin:0;">
+              Nội dung truyện HOẶC JSON Đạo Diễn (#3/#5)
+              <span class="json-pill" id="jsonBadge" style="display:none;">ĐẠO DIỄN JSON ✓</span>
+            </label>
+            <button class="ep-mini" id="btnClear">Xóa</button>
+          </div>
+          <textarea id="storyText" placeholder="Dán văn bản truyện thường HOẶC dán nguyên khối JSON storycast.director.v1 từ AI vào đây..."></textarea>
+          <div class="hint" id="parseHint">Nhận tự động văn bản thường (tự đoán cảm xúc) hoặc JSON đạo diễn tự chuyển cảnh 3D / Rive / zoom / nhấn từ khóa.</div>
+        </div>
+
+        <div class="grid-2">
+          <button class="cta-btn primary" id="btnSaveAndPlay">Lưu & Nghe Ngay</button>
+          <button class="cta-btn ghost" id="btnSaveOnly">Chỉ Lưu Thư viện</button>
+        </div>
+      </div>
+
+      <!-- Rive & Custom Background Upload -->
+      <details class="adv">
+        <summary><span>Tài nguyên Rive (.riv) & Nền ảnh/video riêng (#5)</span><span>▾</span></summary>
+        <div class="grid-2 row-gap">
+          <label class="drop-file" id="riveDropLabel">
+            <span id="riveDropText">Nạp tệp Rive (.riv)</span>
+            <input type="file" id="riveFileStudio" accept=".riv" />
+          </label>
+          <label class="drop-file">
+            <span>Nạp Ảnh / Video nền</span>
+            <input type="file" id="bgFileStudio" accept="image/*,video/*" />
+          </label>
+        </div>
+        <div class="hint">Khi nạp tệp `.riv`, StoryCast tự nối biên độ giọng đọc vào State Machine đầu tiên và kích hoạt `riveTrigger` theo kịch bản JSON.</div>
+      </details>
+
+      <!-- Subtitle & Audio Sync -->
+      <details class="adv">
+        <summary><span>Tinh chỉnh Phụ đề & Đồng bộ chữ</span><span>▾</span></summary>
+        <div class="grid-2 row-gap">
+          <div>
+            <label class="field-lbl" for="wordsPerCue">Số chữ mỗi cụm</label>
+            <select id="wordsPerCue">
+              <option value="3">3 chữ (Shorts to rõ)</option>
+              <option value="4" selected>4 chữ (gọn mắt)</option>
+              <option value="5">5 chữ (16:9)</option>
+              <option value="6">6 chữ</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-lbl" for="captionOffset">Chỉnh lệch chữ: <span id="offsetVal">0.0s</span></label>
+            <input type="range" class="scrub" id="captionOffset" min="-10" max="10" step="0.2" value="0" style="margin-top:12px;" />
+          </div>
+        </div>
+      </details>
+
+      <!-- Optional Gemini API -->
+      <details class="adv">
+        <summary><span>Tùy chọn nâng cao: Gemini TTS API</span><span>▾</span></summary>
+        <div class="row-gap">
+          <label class="field-lbl" for="apiKey">Gemini API Key</label>
+          <textarea class="mono" style="min-height:60px;" id="apiKey" placeholder="AIzaSy..."></textarea>
+        </div>
+        <div class="grid-2 row-gap">
+          <div>
+            <label class="field-lbl" for="modelId">Model TTS</label>
+            <input type="text" id="modelId" value="gemini-2.5-flash-preview-tts" />
+          </div>
+          <div>
+            <label class="field-lbl" for="voiceName">Giọng Gemini</label>
+            <select id="voiceName">
+              <option value="Fenrir">Fenrir (Nam sâu)</option>
+              <option value="Charon">Charon (Nam trầm)</option>
+              <option value="Puck">Puck (Nam trẻ)</option>
+              <option value="Kore">Kore (Nữ ấm)</option>
+              <option value="Aoede">Aoede (Nữ tự nhiên)</option>
+            </select>
+          </div>
+        </div>
+        <button class="cta-btn accent" id="btnGenGemini">Tạo Audio bằng Gemini API & Lưu</button>
+      </details>
+    </section>
+  </div>
+
+  <!-- Bottom Glass Dock -->
+  <nav class="bottom-dock">
+    <button class="dock-btn active" data-view="player">
+      <span class="ico">◉</span><span>Đang nghe</span>
+    </button>
+    <button class="dock-btn" data-view="library">
+      <span class="ico">☰</span><span>Thư viện (<b id="dockLibCount">0</b>)</span>
+    </button>
+    <button class="dock-btn" data-view="studio">
+      <span class="ico">✦</span><span>Studio</span>
+    </button>
+  </nav>
+
+  <!-- Hidden Media & Offscreen GPU/Rive Canvases -->
+  <canvas id="glStage" width="960" height="540" class="hidden-media"></canvas>
+  <canvas id="riveStage" width="960" height="540" class="hidden-media"></canvas>
+  <audio id="audioPlayer" crossorigin="anonymous" playsinline></audio>
+  <video id="bgVideo" class="hidden-media" loop muted playsinline></video>
+  <video id="pipVideo" class="hidden-media" muted playsinline></video>
+
+<script>
+(() => {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  const ua = navigator.userAgent || '';
+  const isWebView = /\bwv\b|FBAN|FBAV|Zalo/i.test(ua) || !('speechSynthesis' in window);
+  if (isWebView) document.getElementById('webviewWarn').style.display = 'block';
+
+  let deferredInstallPrompt = null;
+  const btnInstall = document.getElementById('btnInstall');
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault(); deferredInstallPrompt = e; btnInstall.style.display = 'inline-flex';
+  });
+  btnInstall.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt(); await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null; btnInstall.style.display = 'none';
+  });
+
+  // --- DOM ---
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+  const glCanvas = document.getElementById('glStage');
+  const riveCanvas = document.getElementById('riveStage');
+  let W = canvas.width, H = canvas.height;
+  let isVertical = false;
+
+  const stageFrame = document.getElementById('stageFrame');
+  const stageBadge = document.getElementById('stageBadge');
+  const btnRatio = document.getElementById('btnRatio');
+  const audioEl = document.getElementById('audioPlayer');
+  const bgVideo = document.getElementById('bgVideo');
+  const pipVideo = document.getElementById('pipVideo');
+
+  const npTopicEl = document.getElementById('npTopic');
+  const npTitleEl = document.getElementById('npTitle');
+  const btnSaveCurrent = document.getElementById('btnSaveCurrent');
+  const btnExportVideo = document.getElementById('btnExportVideo');
+  const seekBar = document.getElementById('seekBar');
+  const curTimeEl = document.getElementById('curTime');
+  const durTimeEl = document.getElementById('durTime');
+  const btnPlay = document.getElementById('btnPlay');
+  const btnBack = document.getElementById('btnBack');
+  const btnFwd = document.getElementById('btnFwd');
+  const btnPrevEp = document.getElementById('btnPrevEp');
+  const btnNextEp = document.getElementById('btnNextEp');
+  const btnSpeed = document.getElementById('btnSpeed');
+  const btnTypoStyle = document.getElementById('btnTypoStyle');
+  const btnHaptic = document.getElementById('btnHaptic');
+  const btnAmbient = document.getElementById('btnAmbient');
+  const btnSleep = document.getElementById('btnSleep');
+  const btnCancel = document.getElementById('btnCancel');
+  const exportProgress = document.getElementById('exportProgress');
+  const exportProgressFill = document.getElementById('exportProgressFill');
+  const statusBar = document.getElementById('statusBar');
+  const statusText = document.getElementById('statusText');
+
+  const topicStrip = document.getElementById('topicStrip');
+  const libSummary = document.getElementById('libSummary');
+  const chkAutoNext = document.getElementById('chkAutoNext');
+  const epListEl = document.getElementById('epList');
+  const dockLibCount = document.getElementById('dockLibCount');
+
+  const epTitleInput = document.getElementById('epTitleInput');
+  const epTopicSelect = document.getElementById('epTopicSelect');
+  const epSceneSelect = document.getElementById('epSceneSelect');
+  const audioFileInput = document.getElementById('audioFileInput');
+  const audioDropLabel = document.getElementById('audioDropLabel');
+  const audioDropText = document.getElementById('audioDropText');
+  const chromeVoiceSelect = document.getElementById('chromeVoiceSelect');
+  const chromePitch = document.getElementById('chromePitch');
+  const pitchVal = document.getElementById('pitchVal');
+  const storyTextEl = document.getElementById('storyText');
+  const jsonBadge = document.getElementById('jsonBadge');
+  const parseHint = document.getElementById('parseHint');
+  const btnSaveAndPlay = document.getElementById('btnSaveAndPlay');
+  const btnSaveOnly = document.getElementById('btnSaveOnly');
+  const btnGenGemini = document.getElementById('btnGenGemini');
+  const wordsPerCueEl = document.getElementById('wordsPerCue');
+  const captionOffsetEl = document.getElementById('captionOffset');
+  const offsetValEl = document.getElementById('offsetVal');
+  const apiKeyEl = document.getElementById('apiKey');
+  const modelIdEl = document.getElementById('modelId');
+  const voiceNameEl = document.getElementById('voiceName');
+
+  // --- Scene & Mood Definitions ---
+  const SCENE_META = {
+    orb3d:    { name: 'Khối Cầu 3D', gpu: true,  grad: 'radial-gradient(circle at 35% 35%,#e879f9,#7c3aed 55%,#090514)', sym: '◎' },
+    wave3d:   { name: 'Sóng 3D',     gpu: true,  grad: 'linear-gradient(135deg,#0284c7,#22d3ee,#020617)', sym: '〰' },
+    circuit:  { name: 'Vi Mạch AI',  gpu: true,  grad: 'linear-gradient(135deg,#059669,#10b981,#030b0a)', sym: '❖' },
+    rive:     { name: 'Rive Vector', gpu: false, grad: 'linear-gradient(135deg,#f43f5e,#fb923c,#1a0610)', sym: '✦' },
+    rain:     { name: 'Mưa Đêm',     gpu: false, img: './assets/bg-rain.jpg' },
+    ink:      { name: 'Thủy Mặc',    gpu: false, img: './assets/bg-ink.jpg' },
+    cassette: { name: 'Cassette',    gpu: false, img: './assets/bg-cassette.jpg' }
+  };
+
+  const MOOD_PALETTES = {
+    calm:    { label: 'Êm dịu',   accent: '#38bdf8', glow: 'rgba(56,189,248,0.6)',  c1: [0.22, 0.74, 0.97], c2: [0.15, 0.39, 0.92], c3: [0.04, 0.08, 0.22] },
+    mystic:  { label: 'Huyền bí', accent: '#a855f7', glow: 'rgba(168,85,247,0.62)', c1: [0.76, 0.38, 0.99], c2: [0.08, 0.72, 0.65], c3: [0.08, 0.03, 0.18] },
+    ominous: { label: 'Linh dị',  accent: '#ef4444', glow: 'rgba(239,68,68,0.65)',  c1: [0.96, 0.22, 0.25], c2: [0.65, 0.08, 0.16], c3: [0.09, 0.01, 0.03] },
+    climax:  { label: 'Cao trào', accent: '#f97316', glow: 'rgba(249,115,22,0.68)', c1: [1.00, 0.42, 0.12], c2: [0.98, 0.80, 0.18], c3: [0.14, 0.03, 0.01] },
+    cyber:   { label: 'AI Cyber', accent: '#10b981', glow: 'rgba(16,185,129,0.62)', c1: [0.06, 0.85, 0.56], c2: [0.06, 0.76, 0.88], c3: [0.01, 0.09, 0.10] }
+  };
+
+  const builtInImages = {};
+  ['rain', 'ink', 'cassette'].forEach(k => {
+    const im = new Image(); im.src = SCENE_META[k].img; builtInImages[k] = im;
+  });
+
+  // =========================================================================
+  // 1. WEBGL GLSL 3D SHADER ENGINE (Orb 3D + Wavefield 3D + AI Neural Circuit)
+  // =========================================================================
+  const gl = glCanvas.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: true });
+  const glPrograms = {};
+  let glReady = false;
+
+  const VERT_SRC = `
+    attribute vec2 a_pos;
+    varying vec2 v_uv;
+    void main() {
+      v_uv = a_pos * 0.5 + 0.5;
+      gl_Position = vec4(a_pos, 0.0, 1.0);
+    }
+  `;
+
+  // SHADER 1: VOLUMETRIC LIQUID 3D AI ORB (Raymarched Noise Sphere + Fresnel + Shockwave)
+  const FRAG_ORB3D = `
+    precision highp float;
+    uniform vec2 u_res;
+    uniform float u_time;
+    uniform float u_energy;
+    uniform float u_bass;
+    uniform float u_pulse;
+    uniform vec2 u_tilt;
+    uniform float u_zoom;
+    uniform vec3 u_c1;
+    uniform vec3 u_c2;
+    uniform vec3 u_c3;
+
+    float hash(vec3 p) {
+      p = fract(p * 0.3183099 + 0.1);
+      p *= 17.0;
+      return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+    }
+    float noise3(vec3 x) {
+      vec3 i = floor(x);
+      vec3 f = fract(x);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(mix(hash(i + vec3(0,0,0)), hash(i + vec3(1,0,0)), f.x),
+            mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+        mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
+            mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y),
+        f.z
+      );
+    }
+    float fbm(vec3 p) {
+      float v = 0.0;
+      float a = 0.52;
+      for (int i = 0; i < 4; i++) {
+        v += a * noise3(p);
+        p = p * 2.03 + vec3(0.4, -0.3, 0.2);
+        a *= 0.5;
+      }
+      return v;
+    }
+    mat2 rot(float a) {
+      float c = cos(a), s = sin(a);
+      return mat2(c, -s, s, c);
+    }
+    float mapOrb(vec3 p) {
+      p.xz *= rot(u_time * 0.32 + u_tilt.x * 0.65);
+      p.yz *= rot(u_time * 0.18 + u_tilt.y * 0.55);
+      float disp = fbm(p * 2.1 + vec3(u_time * 0.45, -u_time * 0.35, u_time * 0.25));
+      float r = 0.72 + u_energy * 0.18 + u_bass * 0.08 + (disp - 0.45) * (0.20 + u_energy * 0.36);
+      return length(p) - r;
+    }
+    vec3 calcNormal(vec3 p) {
+      vec2 e = vec2(0.012, 0.0);
+      return normalize(vec3(
+        mapOrb(p + e.xyy) - mapOrb(p - e.xyy),
+        mapOrb(p + e.yxy) - mapOrb(p - e.yxy),
+        mapOrb(p + e.yyx) - mapOrb(p - e.yyx)
+      ));
+    }
+    void main() {
+      vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / min(u_res.x, u_res.y);
+      // Shift orb slightly upward to leave crisp breathing room for captions below
+      uv.y -= (u_res.y > u_res.x) ? 0.11 : 0.09;
+      uv /= max(0.7, u_zoom);
+
+      // Deep ambient obsidian backdrop
+      float rad = length(uv);
+      vec3 col = mix(u_c3 * 1.35, vec3(0.012, 0.012, 0.022), smoothstep(0.0, 1.05, rad));
+
+      // Volumetric outer aura + pulse shockwave ring
+      float halo = exp(-rad * (3.1 - u_energy * 0.9)) * (0.48 + u_energy * 0.75);
+      col += mix(u_c1, u_c2, 0.5 + 0.5 * sin(u_time + rad * 3.0)) * halo;
+
+      float ringR = 0.36 + (1.0 - u_pulse) * 0.32;
+      float ring = exp(-abs(rad - ringR) * 28.0) * u_pulse * 0.55;
+      col += u_c1 * ring;
+
+      // Raymarch 3D liquid orb
+      vec3 ro = vec3(0.0, 0.0, 2.55);
+      vec3 rd = normalize(vec3(uv, -1.65));
+      float t = 0.0;
+      bool hit = false;
+      for (int i = 0; i < 36; i++) {
+        vec3 p = ro + rd * t;
+        float d = mapOrb(p);
+        if (d < 0.004) { hit = true; break; }
+        if (t > 4.2) break;
+        t += d * 0.78;
+      }
+
+      if (hit) {
+        vec3 p = ro + rd * t;
+        vec3 n = calcNormal(p);
+        float fresnel = pow(1.0 - max(dot(n, -rd), 0.0), 2.5);
+        vec3 l1 = normalize(vec3(0.7, 0.8, 0.9));
+        vec3 l2 = normalize(vec3(-0.8, -0.4, 0.5));
+        float diff1 = max(dot(n, l1), 0.0);
+        float diff2 = max(dot(n, l2), 0.0);
+        float spec = pow(max(dot(reflect(-l1, n), -rd), 0.0), 28.0);
+        float swirl = fbm(p * 3.4 - vec3(0.0, u_time * 0.65, 0.0));
+
+        vec3 core = mix(u_c3 * 0.6, u_c2, swirl);
+        core = mix(core, u_c1, diff1 * 0.75 + u_energy * 0.45);
+        core += u_c2 * diff2 * 0.35;
+        core += mix(u_c1, vec3(1.0), 0.55) * fresnel * (1.25 + u_energy * 0.9 + u_pulse * 0.5);
+        core += vec3(1.0) * spec * (0.65 + u_energy * 0.5);
+        col = core;
+      }
+
+      // Subtle cinematic vignette
+      vec2 vuv = gl_FragCoord.xy / u_res;
+      col *= smoothstep(0.0, 0.35, vuv.y) * 0.45 + 0.55;
+      col = pow(max(col, 0.0), vec3(0.92));
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `;
+
+  // SHADER 2: 3D HOLOGRAPHIC AUDIO WAVEFIELD (Perspective Glowing 3D Ribbons)
+  const FRAG_WAVE3D = `
+    precision highp float;
+    uniform vec2 u_res;
+    uniform float u_time;
+    uniform float u_energy;
+    uniform float u_bass;
+    uniform float u_pulse;
+    uniform vec2 u_tilt;
+    uniform float u_zoom;
+    uniform vec3 u_c1;
+    uniform vec3 u_c2;
+    uniform vec3 u_c3;
+
+    void main() {
+      vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / min(u_res.x, u_res.y);
+      uv /= max(0.7, u_zoom);
+      uv.x += u_tilt.x * 0.14;
+      uv.y += u_tilt.y * 0.10;
+
+      // Horizon atmospheric base
+      vec3 col = mix(vec3(0.012, 0.014, 0.025), u_c3 * 1.4, exp(-abs(uv.y - 0.08) * 3.2));
+
+      // Perspective glow bloom behind waves
+      float horizonBloom = exp(-abs(uv.y - 0.06) * 6.5) * (0.35 + u_energy * 0.65);
+      col += mix(u_c1, u_c2, 0.5) * horizonBloom * 0.65;
+
+      // 16 layered 3D audio-reactive wave ribbons receding into depth
+      for (int i = 0; i < 16; i++) {
+        float fi = float(i);
+        float z = 0.25 + fi * 0.16;
+        float persp = 1.0 / z;
+        float x3d = uv.x * (1.2 + z * 1.4);
+
+        // Multi-harmonic audio wave
+        float amp = (0.045 + u_energy * 0.15 + u_bass * 0.07 + u_pulse * 0.04) * exp(-abs(x3d) * 0.45);
+        float wave =
+          sin(x3d * 2.4 + u_time * 2.2 - fi * 0.55) * 0.55 +
+          cos(x3d * 4.8 - u_time * 3.1 + fi * 0.9) * 0.30 +
+          sin(x3d * 8.5 + u_time * 4.5) * 0.15 * (0.4 + u_energy);
+
+        float yBase = -0.34 + (fi / 15.0) * 0.52 + wave * amp * persp * 0.65;
+        float dist = abs(uv.y - yBase);
+
+        float depthFade = (1.0 - fi / 17.0);
+        float lineCore = exp(-dist * (95.0 - depthFade * 35.0));
+        float lineGlow = exp(-dist * 16.0) * 0.18;
+
+        vec3 ribbonCol = mix(u_c2, u_c1, clamp(fi / 14.0 + wave * 0.3, 0.0, 1.0));
+        ribbonCol = mix(ribbonCol, vec3(1.0), lineCore * 0.45);
+        col += ribbonCol * (lineCore * 0.95 + lineGlow) * (0.35 + depthFade * 0.85) * (0.65 + u_energy * 0.85);
+      }
+
+      // Bottom dark fade for caption legibility
+      vec2 vuv = gl_FragCoord.xy / u_res;
+      col *= smoothstep(0.0, 0.38, vuv.y) * 0.72 + 0.28;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `;
+
+  // SHADER 3: AI NEURAL CIRCUIT BOARD (Glowing PCB Traces + Central Core + Syllable Pulses)
+  const FRAG_CIRCUIT = `
+    precision highp float;
+    uniform vec2 u_res;
+    uniform float u_time;
+    uniform float u_energy;
+    uniform float u_bass;
+    uniform float u_pulse;
+    uniform vec2 u_tilt;
+    uniform float u_zoom;
+    uniform vec3 u_c1;
+    uniform vec3 u_c2;
+    uniform vec3 u_c3;
+
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+
+    void main() {
+      vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / min(u_res.x, u_res.y);
+      uv.y -= (u_res.y > u_res.x) ? 0.10 : 0.08;
+      uv /= max(0.7, u_zoom);
+
+      // Subtle 3D perspective plane tilt from gyroscope
+      float pz = 1.0 + uv.x * u_tilt.x * 0.22 + uv.y * u_tilt.y * 0.22;
+      vec2 p = uv / max(0.6, pz);
+
+      float rad = length(p);
+      vec3 col = mix(u_c3 * 1.15, vec3(0.008, 0.012, 0.018), smoothstep(0.0, 1.1, rad));
+
+      // Procedural PCB Grid Cells (orthogonal + 45-degree chamfered neural traces)
+      vec2 gp = p * 7.5;
+      vec2 id = floor(gp);
+      vec2 gv = fract(gp) - 0.5;
+      float rnd = hash21(id);
+
+      // Rotate cell pattern by 90 deg based on cell hash
+      if (rnd > 0.5) gv.x = -gv.x;
+      float dTrace1 = abs(abs(gv.x + gv.y) - 0.5);
+      float dTrace2 = min(abs(gv.x), abs(gv.y));
+      float dTrace = (fract(rnd * 13.7) > 0.35) ? dTrace1 : dTrace2;
+
+      float traceLine = smoothstep(0.075, 0.018, dTrace);
+      float nodeDot = smoothstep(0.13, 0.05, length(gv));
+
+      // Energy packets racing outward from center along traces
+      float waveOut = sin(rad * 14.0 - u_time * (3.6 + u_energy * 2.5) + rnd * 6.28);
+      float packet = pow(max(0.0, waveOut), 6.0) * (0.45 + u_energy * 1.35 + u_pulse * 0.9);
+
+      // Expanding syllable shockwave ring from central AI chip
+      float shockR = 0.18 + (1.0 - u_pulse) * 0.68;
+      float shock = exp(-abs(rad - shockR) * 20.0) * u_pulse * 1.2;
+
+      vec3 traceCol = mix(u_c2, u_c1, 0.4 + 0.6 * packet);
+      col += traceCol * traceLine * (0.14 + packet * 0.85 + shock * 0.8);
+      col += mix(u_c1, vec3(1.0), 0.45) * nodeDot * (0.15 + packet * 1.1 + shock) * step(0.45, fract(rnd * 29.1));
+
+      // Central Octagonal AI Core Processor
+      vec2 ap = abs(p);
+      float oct = max(max(ap.x, ap.y), (ap.x + ap.y) * 0.7071);
+      float coreSize = 0.16 + u_energy * 0.03 + u_pulse * 0.015;
+      float coreMask = smoothstep(coreSize + 0.01, coreSize - 0.005, oct);
+      float coreRim = smoothstep(0.018, 0.003, abs(oct - coreSize));
+      float innerRim = smoothstep(0.012, 0.002, abs(oct - coreSize * 0.62));
+
+      // Dark metallic chip body with glowing neural heart
+      col = mix(col, u_c3 * 0.75 + vec3(0.02, 0.03, 0.05), coreMask * 0.92);
+      float heart = exp(-rad * 11.0) * (0.65 + u_energy * 1.2 + u_pulse * 0.8);
+      col += mix(u_c1, vec3(1.0), 0.35) * (coreRim * (1.2 + u_energy) + innerRim * 0.8 + heart);
+
+      // Outer chip glow
+      col += u_c1 * exp(-abs(oct - coreSize) * 14.0) * (0.28 + u_energy * 0.55);
+
+      // Bottom darken for clean captions
+      vec2 vuv = gl_FragCoord.xy / u_res;
+      col *= smoothstep(0.0, 0.36, vuv.y) * 0.72 + 0.28;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `;
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      console.error('Shader error:', gl.getShaderInfoLog(sh));
+      gl.deleteShader(sh);
+      return null;
+    }
+    return sh;
+  }
+
+  function createProgram(fragSrc) {
+    const vs = compileShader(gl.VERTEX_SHADER, VERT_SRC);
+    const fs = compileShader(gl.FRAGMENT_SHADER, fragSrc);
+    if (!vs || !fs) return null;
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      console.error('Link error:', gl.getProgramInfoLog(prog));
+      return null;
+    }
+    const locs = {};
+    ['u_res','u_time','u_energy','u_bass','u_pulse','u_tilt','u_zoom','u_c1','u_c2','u_c3'].forEach(u => {
+      locs[u] = gl.getUniformLocation(prog, u);
+    });
+    return { prog, locs, aPos: gl.getAttribLocation(prog, 'a_pos') };
+  }
+
+  if (gl) {
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+    glPrograms.orb3d = createProgram(FRAG_ORB3D);
+    glPrograms.wave3d = createProgram(FRAG_WAVE3D);
+    glPrograms.circuit = createProgram(FRAG_CIRCUIT);
+    glReady = !!(glPrograms.orb3d && glPrograms.wave3d && glPrograms.circuit);
+  }
+
+  function renderWebGLShader(sceneKey, timeSec, energy, bass, pulse, tiltX, tiltY, zoom, moodKey) {
+    if (!glReady || !glPrograms[sceneKey]) return false;
+    if (glCanvas.width !== W || glCanvas.height !== H) {
+      glCanvas.width = W; glCanvas.height = H;
+    }
+    const p = glPrograms[sceneKey];
+    const pal = MOOD_PALETTES[moodKey] || MOOD_PALETTES.mystic;
+    gl.viewport(0, 0, W, H);
+    gl.useProgram(p.prog);
+    gl.enableVertexAttribArray(p.aPos);
+    gl.vertexAttribPointer(p.aPos, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform2f(p.locs.u_res, W, H);
+    gl.uniform1f(p.locs.u_time, timeSec);
+    gl.uniform1f(p.locs.u_energy, energy);
+    gl.uniform1f(p.locs.u_bass, bass);
+    gl.uniform1f(p.locs.u_pulse, pulse);
+    gl.uniform2f(p.locs.u_tilt, tiltX, tiltY);
+    gl.uniform1f(p.locs.u_zoom, zoom);
+    gl.uniform3fv(p.locs.u_c1, pal.c1);
+    gl.uniform3fv(p.locs.u_c2, pal.c2);
+    gl.uniform3fv(p.locs.u_c3, pal.c3);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    return true;
+  }
+
+  // =========================================================================
+  // 2. RIVE RUNTIME INTEGRATION (#5 — Lazy loaded, audio-reactive inputs)
+  // =========================================================================
+  const riveState = {
+    loaded: false,
+    instance: null,
+    fileName: '',
+    numInputs: [],
+    triggers: {},
+    scriptLoading: false
+  };
+
+  function ensureRiveLib() {
+    return new Promise((resolve, reject) => {
+      if (window.rive && window.rive.Rive) return resolve(window.rive);
+      if (riveState.scriptLoading) return reject(new Error('Đang tải thư viện Rive...'));
+      riveState.scriptLoading = true;
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/@rive-app/canvas@2.24.0/rive.js';
+      s.onload = () => { riveState.scriptLoading = false; resolve(window.rive); };
+      s.onerror = () => { riveState.scriptLoading = false; reject(new Error('Cần kết nối mạng lần đầu để nạp Rive Runtime.')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  async function loadRiveFile(file) {
+    if (!file) return;
+    try {
+      setStatus(`Đang nạp Rive "${file.name}"...`);
+      const riveLib = await ensureRiveLib();
+      const buf = await file.arrayBuffer();
+      if (riveState.instance) { try { riveState.instance.cleanup(); } catch {} }
+      riveCanvas.width = W; riveCanvas.height = H;
+
+      riveState.numInputs = [];
+      riveState.triggers = {};
+      riveState.fileName = file.name;
+
+      riveState.instance = new riveLib.Rive({
+        buffer: buf,
+        canvas: riveCanvas,
+        autoplay: true,
+        onLoad: () => {
+          riveState.loaded = true;
+          try {
+            riveState.instance.resizeDrawingSurfaceToCanvas();
+            const sms = riveState.instance.stateMachineNames || [];
+            if (sms.length > 0) {
+              riveState.instance.play(sms[0]);
+              const inputs = riveState.instance.stateMachineInputs(sms[0]) || [];
+              inputs.forEach(inp => {
+                if (inp.type === riveLib.StateMachineInputType.Number) riveState.numInputs.push(inp);
+                if (inp.type === riveLib.StateMachineInputType.Trigger) riveState.triggers[inp.name.toLowerCase()] = inp;
+              });
+            }
+          } catch {}
+          document.getElementById('riveDropLabel').classList.add('has-file');
+          document.getElementById('riveDropText').textContent = `Rive: ${file.name}`;
+          applyScene('rive');
+          setStatus(`Đã nạp Rive "${file.name}" (${riveState.numInputs.length} input số, ${Object.keys(riveState.triggers).length} trigger).`, 'ok');
+        },
+        onLoadError: () => setStatus('Không đọc được file .riv này.', 'err')
+      });
+    } catch (err) {
+      setStatus('Lỗi Rive: ' + err.message, 'err');
+    }
+  }
+
+  document.getElementById('btnRiveQuick').addEventListener('click', () => document.getElementById('riveFileQuick').click());
+  document.getElementById('riveFileQuick').addEventListener('change', (e) => loadRiveFile(e.target.files[0]));
+  document.getElementById('riveFileStudio').addEventListener('change', (e) => loadRiveFile(e.target.files[0]));
+
+  // =========================================================================
+  // 3. PROCEDURAL AMBIENT SOUNDSCAPE + AUTO-DUCKING + HAPTICS + GYRO (#4)
+  // =========================================================================
+  const ambientModes = [
+    { id: 'off', label: 'Nền: Tắt' },
+    { id: 'rain', label: 'Nền: Mưa' },
+    { id: 'drone', label: 'Nền: Linh dị' }
+  ];
+  let ambientIdx = 0;
+  let ambGain = null, ambNodes = [];
+
+  function stopAmbientSound() {
+    ambNodes.forEach(n => { try { n.stop ? n.stop() : n.disconnect(); } catch {} });
+    ambNodes = [];
+    if (ambGain) { try { ambGain.disconnect(); } catch {} ambGain = null; }
+  }
+
+  function startAmbientSound(modeId) {
+    stopAmbientSound();
+    if (modeId === 'off') return;
+    initAudioGraph();
+    if (!audioCtx) return;
+
+    ambGain = audioCtx.createGain();
+    ambGain.gain.value = modeId === 'rain' ? 0.16 : 0.14;
+    ambGain.connect(audioCtx.destination);
+    if (recAudioDest) ambGain.connect(recAudioDest);
+
+    if (modeId === 'rain') {
+      // Pink/brown filtered stereo rain synthesis (0 KB offline!)
+      const len = audioCtx.sampleRate * 3;
+      const buf = audioCtx.createBuffer(2, len, audioCtx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const out = buf.getChannelData(ch);
+        let last = 0;
+        for (let i = 0; i < len; i++) {
+          const white = Math.random() * 2 - 1;
+          last = (last + 0.04 * white) / 1.04;
+          out[i] = last * 2.2 + white * 0.08;
+        }
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf; src.loop = true;
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 1400;
+      const hp = audioCtx.createBiquadFilter();
+      hp.type = 'highpass'; hp.frequency.value = 180;
+      src.connect(hp); hp.connect(lp); lp.connect(ambGain);
+      src.start();
+      ambNodes.push(src, hp, lp);
+    } else if (modeId === 'drone') {
+      // Deep binaural eerie horror drone (detuned oscillators + slow LFO filter)
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 220; lp.Q.value = 3.5;
+      lp.connect(ambGain);
+      [55, 55.7, 82.4, 110.3].forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        osc.type = idx % 2 === 0 ? 'sawtooth' : 'triangle';
+        osc.frequency.value = freq;
+        const g = audioCtx.createGain();
+        g.gain.value = idx < 2 ? 0.25 : 0.12;
+        osc.connect(g); g.connect(lp);
+        osc.start();
+        ambNodes.push(osc, g);
+      });
+      const lfo = audioCtx.createOscillator();
+      lfo.frequency.value = 0.14;
+      const lfoG = audioCtx.createGain();
+      lfoG.gain.value = 120;
+      lfo.connect(lfoG); lfoG.connect(lp.frequency);
+      lfo.start();
+      ambNodes.push(lfo, lfoG, lp);
+    }
+  }
+
+  function setAmbientById(id) {
+    const idx = ambientModes.findIndex(m => m.id === id);
+    ambientIdx = idx >= 0 ? idx : 0;
+    const m = ambientModes[ambientIdx];
+    btnAmbient.textContent = m.label;
+    btnAmbient.classList.toggle('accent', m.id !== 'off');
+    startAmbientSound(m.id);
+  }
+  btnAmbient.addEventListener('click', () => {
+    const next = ambientModes[(ambientIdx + 1) % ambientModes.length];
+    setAmbientById(next.id);
+    setStatus(next.id === 'off' ? 'Đã tắt âm thanh nền.' : `Đang bật ${next.label} (tự nhỏ lại khi có giọng kể).`, 'ok');
+  });
+
+  // Gyroscope 3D Parallax
+  let gyroTargetX = 0, gyroTargetY = 0, gyroX = 0, gyroY = 0;
+  window.addEventListener('deviceorientation', (e) => {
+    if (e.gamma !== null && e.beta !== null) {
+      gyroTargetX = Math.max(-1, Math.min(1, e.gamma / 35));
+      gyroTargetY = Math.max(-1, Math.min(1, (e.beta - 45) / 35));
+    }
+  });
+
+  // Haptics toggle
+  let hapticEnabled = true;
+  btnHaptic.addEventListener('click', () => {
+    hapticEnabled = !hapticEnabled;
+    btnHaptic.textContent = hapticEnabled ? 'Rung: Bật' : 'Rung: Tắt';
+    btnHaptic.classList.toggle('on', hapticEnabled);
+    if (hapticEnabled && navigator.vibrate) navigator.vibrate(25);
+  });
+
+  // =========================================================================
+  // 4. DIRECTOR JSON PARSER (#3 + #5) & AUTO-MOOD DETECTOR
+  // =========================================================================
+  let directorPlan = null; // { title, topic, ratio, ambient, scenes: [{text, start, end, startRatio, endRatio, scene, mood, cameraZoom, emphasisWord, haptic, riveInput, riveTrigger}] }
+  let cues = [];
+
+  function detectAutoMood(text) {
+    const low = (text || '').toLowerCase();
+    if (/hét|nổ|đập|vỡ|chém|chết|bùng|đột ngột|giật mình|kinh hoàng/.test(low)) return 'climax';
+    if (/máu|ma|mộ|lạnh|rợn|bóng đen|cổ trạch|quỷ|canh ba|rùng mình|tối om|âm khí/.test(low)) return 'ominous';
+    if (/mạch|ai|hệ thống|dữ liệu|tín hiệu|mã hóa|công nghệ|màn hình/.test(low)) return 'cyber';
+    if (/sương|trăng|linh khí|đạo|tiên|huyền|giấc mơ|bí ẩn|cổ xưa/.test(low)) return 'mystic';
+    return null;
+  }
+
+  function tryParseDirectorJSON(raw) {
+    const s = (raw || '').trim();
+    if (!s.startsWith('{') && !s.startsWith('[')) return null;
+    try {
+      const parsed = JSON.parse(s);
+      let arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.scenes) ? parsed.scenes : null);
+      if (!arr || !arr.length) return null;
+
+      let totalWeight = 0;
+      const hasExplicitTimes = arr.every(it => typeof it.start === 'number' && typeof it.end === 'number' && it.end > it.start);
+      const maxEnd = hasExplicitTimes ? Math.max(...arr.map(it => it.end)) : 1;
+
+      const norm = arr.map(it => {
+        const text = String(it.text || '').trim();
+        const weight = Math.max(8, text.length + (/[.!?…]$/.test(text) ? 10 : 0));
+        totalWeight += weight;
+        return {
+          text,
+          start: typeof it.start === 'number' ? it.start : null,
+          end: typeof it.end === 'number' ? it.end : null,
+          scene: SCENE_META[it.scene] ? it.scene : null,
+          mood: MOOD_PALETTES[it.mood] ? it.mood : null,
+          cameraZoom: typeof it.cameraZoom === 'number' ? Math.max(0.75, Math.min(1.5, it.cameraZoom)) : 1.0,
+          emphasisWord: String(it.emphasisWord || '').trim(),
+          haptic: !!it.haptic,
+          riveInput: typeof it.riveInput === 'number' ? it.riveInput : null,
+          riveTrigger: String(it.riveTrigger || '').trim(),
+          weight
+        };
+      }).filter(it => it.text.length > 0);
+
+      if (!norm.length) return null;
+      let acc = 0;
+      norm.forEach(it => {
+        if (hasExplicitTimes) {
+          it.startRatio = it.start / maxEnd;
+          it.endRatio = it.end / maxEnd;
+        } else {
+          it.startRatio = acc / totalWeight;
+          acc += it.weight;
+          it.endRatio = acc / totalWeight;
+        }
+      });
+
+      return {
+        isDirector: true,
+        hasExplicitTimes,
+        totalDuration: hasExplicitTimes ? maxEnd : null,
+        title: (!Array.isArray(parsed) && parsed.title) ? String(parsed.title) : '',
+        topic: (!Array.isArray(parsed) && parsed.topic) ? String(parsed.topic) : '',
+        ratio: (!Array.isArray(parsed) && parsed.ratio) ? String(parsed.ratio) : '',
+        ambient: (!Array.isArray(parsed) && parsed.ambient) ? String(parsed.ambient) : '',
+        fullText: norm.map(x => x.text).join(' '),
+        scenes: norm
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  function buildCuesFromInput(rawOverride) {
+    const raw = (rawOverride !== undefined ? rawOverride : storyTextEl.value).trim();
+    if (rawOverride === undefined) localStorage.setItem('sc_draft_v6', raw);
+    const chunkSize = parseInt(wordsPerCueEl.value, 10) || 4;
+    cues = [];
+
+    const plan = tryParseDirectorJSON(raw);
+    directorPlan = plan;
+    jsonBadge.style.display = plan ? 'inline-block' : 'none';
+
+    if (plan) {
+      parseHint.textContent = `Đã nhận Kịch bản Đạo Diễn: ${plan.scenes.length} cảnh (tự chuyển 3D/Rive, mood, zoom & nhấn từ khóa).`;
+      if (plan.title && !epTitleInput.value.trim()) epTitleInput.value = plan.title;
+      // Build word cues inside each director scene so captions stay crisp (4-5 words) while inheriting scene metadata!
+      plan.scenes.forEach((sc, scIdx) => {
+        const words = sc.text.split(/\s+/).filter(Boolean);
+        const subChunks = [];
+        let subTotal = 0;
+        for (let i = 0; i < words.length; i += chunkSize) {
+          const sl = words.slice(i, i + chunkSize);
+          const tx = sl.join(' ');
+          const w = Math.max(4, tx.length);
+          subTotal += w;
+          subChunks.push({ words: sl, text: tx, w });
+        }
+        let sAcc = 0;
+        subChunks.forEach(sub => {
+          const r0 = sc.startRatio + (sAcc / subTotal) * (sc.endRatio - sc.startRatio);
+          sAcc += sub.w;
+          const r1 = sc.startRatio + (sAcc / subTotal) * (sc.endRatio - sc.startRatio);
+          cues.push({
+            words: sub.words,
+            text: sub.text,
+            startRatio: r0,
+            endRatio: r1,
+            sceneIdx: scIdx,
+            scene: sc.scene,
+            mood: sc.mood,
+            cameraZoom: sc.cameraZoom,
+            emphasisWord: sc.emphasisWord,
+            haptic: sc.haptic,
+            riveInput: sc.riveInput,
+            riveTrigger: sc.riveTrigger
+          });
+        });
+      });
+      return;
+    }
+
+    parseHint.textContent = `Văn bản thường (${raw.length} ký tự) — tự tách cụm ${chunkSize} chữ và tự đổi sắc thái cảm xúc theo ngữ khí.`;
+    const words = raw.split(/\s+/).filter(Boolean);
+    if (!words.length) return;
+    let totalW = 0;
+    const rawCues = [];
+    for (let i = 0; i < words.length; i += chunkSize) {
+      const slice = words.slice(i, i + chunkSize);
+      const text = slice.join(' ');
+      let w = text.length;
+      if (/[.!?…]$/.test(text)) w += 10;
+      else if (/[,;:]$/.test(text)) w += 5;
+      totalW += w;
+      rawCues.push({ words: slice, text, w, autoMood: detectAutoMood(text) });
+    }
+    let acc = 0;
+    rawCues.forEach((c, idx) => {
+      const r0 = acc / totalW; acc += c.w;
+      cues.push({ words: c.words, text: c.text, startRatio: r0, endRatio: acc / totalW, sceneIdx: idx, mood: c.autoMood, cameraZoom: 1.0, emphasisWord: '', haptic: c.autoMood === 'climax' });
+    });
+  }
+
+  // Sample Director JSON button so user can test immediately!
+  const SAMPLE_DIRECTOR_JSON = JSON.stringify({
+    schema: 'storycast.director.v1',
+    title: 'Demo Đạo Diễn 3D — Trạch U',
+    topic: 'Linh dị',
+    ratio: '9:16',
+    ambient: 'drone',
+    scenes: [
+      { text: 'Cuối con dốc đổ xuống vùng đất trũng tên là Trạch U, làn sương trắng chưa bao giờ tan.', scene: 'orb3d', mood: 'mystic', cameraZoom: 1.0, emphasisWord: 'Trạch U', haptic: false },
+      { text: 'Bốn bức tường cổ trạch vẫn giữ nguyên những ký tự kỳ dị phát sáng mỗi khi canh ba điểm.', scene: 'wave3d', mood: 'calm', cameraZoom: 1.08, emphasisWord: 'canh ba', haptic: false },
+      { text: 'Đột nhiên luồng tín hiệu lạnh buốt chạy dọc sống lưng, cánh cửa gỗ phía sau tự khép chặt.', scene: 'circuit', mood: 'ominous', cameraZoom: 1.24, emphasisWord: 'khép chặt', haptic: true },
+      { text: 'Đừng quay đầu lại, bởi thứ đang đứng sát vai bạn vốn không có bóng.', scene: 'orb3d', mood: 'climax', cameraZoom: 1.32, emphasisWord: 'không có bóng', haptic: true }
+    ]
+  }, null, 2);
+
+  document.getElementById('btnLoadDemoJson').addEventListener('click', () => {
+    storyTextEl.value = SAMPLE_DIRECTOR_JSON;
+    epTitleInput.value = 'Demo Đạo Diễn 3D — Trạch U';
+    buildCuesFromInput(SAMPLE_DIRECTOR_JSON);
+    setStatus('Đã nạp Kịch bản Đạo Diễn mẫu (tự chuyển Cầu 3D -> Sóng 3D -> Vi Mạch AI). Bấm Lưu & Nghe Ngay!', 'ok');
+  });
+
+  // =========================================================================
+  // 5. APP STATE, TOPICS, LIBRARY (IndexedDB) & NAVIGATION
+  // =========================================================================
+  const DEFAULT_TOPICS = ['Linh dị', 'Tu tiên', 'Đêm khuya', 'Tâm lý', 'AI / Khoa học', 'Khác'];
+  let topics = [];
+  try { topics = JSON.parse(localStorage.getItem('sc_topics') || 'null') || DEFAULT_TOPICS.slice(); }
+  catch { topics = DEFAULT_TOPICS.slice(); }
+  let activeTopicFilter = 'Tất cả';
+  const saveTopics = () => localStorage.setItem('sc_topics', JSON.stringify(topics));
+
+  let currentScene = localStorage.getItem('sc_scene_v6') || 'orb3d';
+  if (!SCENE_META[currentScene]) currentScene = 'orb3d';
+  let currentMood = localStorage.getItem('sc_mood_v6') || 'mystic';
+  if (!MOOD_PALETTES[currentMood]) currentMood = 'mystic';
+  let currentZoom = 1.0, targetZoom = 1.0;
+
+  const typoStyles = [{ id: 'kinetic', label: 'Kinetic' }, { id: 'glow', label: 'Glow' }, { id: 'minimal', label: 'Tối giản' }];
+  let typoIdx = parseInt(localStorage.getItem('sc_typo_idx') || '0', 10) % typoStyles.length;
+  let createSource = 'audio';
+  let pendingAudioFile = null;
+  let customBgType = 'none', customBgImage = null;
+
+  let currentAudioUrl = null;
+  let audioCtx = null, analyser = null, freqData = null, recAudioDest = null;
+  let pipStreamReady = false;
+  const speeds = [1.0, 1.15, 1.25, 1.5, 0.85];
+  let speedIdx = 0;
+  const sleepOptions = [0, 15, 30, 60];
+  let sleepIdx = 0, sleepEndAt = 0, sleepInterval = null;
+
+  let allEpisodes = [];
+  let currentEp = { id: null, title: '', topic: 'Linh dị', scene: currentScene, mode: 'none', text: '', blob: null, saved: false };
+
+  // Audio envelope (35ms attack / 120ms release!)
+  let envEnergy = 0.06, envBass = 0.05;
+  let lastFrameMs = performance.now();
+
+  // Speech state
+  let speech = { active: false, paused: false, queue: [], idx: 0, totalChars: 1, chunkStartChar: 0, chunkLen: 1, chunkStartedAt: 0, charsPerSec: 14.2, boundaryChar: -1, cursorChar: 0 };
+
+  // Export state
+  let exportState = { active: false, mode: '', cancelled: false, mr: null, chunks: [], startedAt: 0, timerId: null, mimeType: 'video/webm', ext: 'webm' };
+
+  // Caption & Director tracking
+  let lastCueIdx = -1, lastWordIdx = -1, lastDirectorSceneIdx = -1;
+  let cueChangedAt = performance.now(), wordChangedAt = performance.now();
+  let wordPulse = 0;
+
+  // Restore saved draft & API settings
+  apiKeyEl.value = localStorage.getItem('sc_api_key') || '';
+  modelIdEl.value = localStorage.getItem('sc_model') || 'gemini-2.5-flash-preview-tts';
+  voiceNameEl.value = localStorage.getItem('sc_voice') || 'Fenrir';
+  storyTextEl.value = localStorage.getItem('sc_draft_v6') || SAMPLE_DIRECTOR_JSON;
+
+  function setStatus(msg, type = '') {
+    statusText.textContent = msg;
+    statusBar.className = 'status-bar' + (type ? ' ' + type : '');
+  }
+
+  function switchView(name) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.dock-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('view-' + name)?.classList.add('active');
+    document.querySelector(`.dock-btn[data-view="${name}"]`)?.classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  document.querySelectorAll('.dock-btn').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+  document.getElementById('btnGoAdd').addEventListener('click', () => switchView('studio'));
+
+  function updateBadge(customText) {
+    if (customText) {
+      stageBadge.textContent = customText;
+      stageBadge.classList.add('rec');
+      return;
+    }
+    if (exportState.active && exportState.mode === 'mediarecorder') {
+      const sec = Math.floor((Date.now() - exportState.startedAt) / 1000);
+      stageBadge.textContent = `● REC ${fmtTime(sec)} · ${isVertical ? '9:16' : '16:9'}`;
+      stageBadge.classList.add('rec');
+      return;
+    }
+    stageBadge.classList.remove('rec');
+    const sName = customBgType !== 'none' ? 'Nền riêng' : (SCENE_META[currentScene]?.name || 'StoryCast');
+    const mName = MOOD_PALETTES[currentMood]?.label || '';
+    stageBadge.textContent = `${sName} · ${mName} · ${isVertical ? '9:16' : '16:9'}`;
+  }
+
+  function applyScene(key, savePref = true) {
+    if (!SCENE_META[key]) return;
+    currentScene = key;
+    customBgType = 'none';
+    if (savePref) localStorage.setItem('sc_scene_v6', key);
+    document.querySelectorAll('.scene-chip').forEach(c => c.classList.toggle('active', c.dataset.scene === key));
+    updateBadge();
+  }
+  function applyMood(key, savePref = true) {
+    if (!MOOD_PALETTES[key]) return;
+    currentMood = key;
+    document.body.dataset.mood = key;
+    if (savePref) localStorage.setItem('sc_mood_v6', key);
+    document.querySelectorAll('.mood-pill').forEach(p => p.classList.toggle('active', p.dataset.mood === key));
+    updateBadge();
+  }
+  document.querySelectorAll('.scene-chip').forEach(c => c.addEventListener('click', () => applyScene(c.dataset.scene, true)));
+  document.querySelectorAll('.mood-pill').forEach(p => p.addEventListener('click', () => applyMood(p.dataset.mood, true)));
+  applyScene(currentScene, false);
+  applyMood(currentMood, false);
+
+  function setRatio(vertical) {
+    if (exportState.active) return setStatus('Đang xuất video, không thể đổi tỷ lệ.', 'err');
+    isVertical = vertical;
+    canvas.width = isVertical ? 540 : 960;
+    canvas.height = isVertical ? 960 : 540;
+    W = canvas.width; H = canvas.height;
+    glCanvas.width = W; glCanvas.height = H;
+    riveCanvas.width = W; riveCanvas.height = H;
+    if (riveState.instance) { try { riveState.instance.resizeDrawingSurfaceToCanvas(); } catch {} }
+    stageFrame.classList.toggle('vertical', isVertical);
+    btnRatio.textContent = isVertical ? '16:9 Ngang' : '9:16 Dọc';
+    reinitAmbientParticles();
+    updateBadge();
+  }
+  btnRatio.addEventListener('click', () => setRatio(!isVertical));
+
+  btnTypoStyle.textContent = typoStyles[typoIdx].label;
+  btnTypoStyle.addEventListener('click', () => {
+    typoIdx = (typoIdx + 1) % typoStyles.length;
+    localStorage.setItem('sc_typo_idx', String(typoIdx));
+    btnTypoStyle.textContent = typoStyles[typoIdx].label;
+  });
+
+  // Sleep timer
+  btnSleep.addEventListener('click', () => {
+    sleepIdx = (sleepIdx + 1) % sleepOptions.length;
+    const mins = sleepOptions[sleepIdx];
+    if (sleepInterval) { clearInterval(sleepInterval); sleepInterval = null; }
+    if (mins === 0) {
+      sleepEndAt = 0; btnSleep.textContent = 'Ngủ'; btnSleep.classList.remove('accent');
+      setStatus('Đã tắt hẹn giờ ngủ.');
+    } else {
+      sleepEndAt = Date.now() + mins * 60000;
+      btnSleep.classList.add('accent'); btnSleep.textContent = `${mins}p`;
+      setStatus(`Tự tắt phát sau ${mins} phút.`, 'ok');
+      sleepInterval = setInterval(() => {
+        const rem = Math.ceil((sleepEndAt - Date.now()) / 60000);
+        if (rem <= 0) {
+          clearInterval(sleepInterval); sleepInterval = null; sleepIdx = 0;
+          btnSleep.textContent = 'Ngủ'; btnSleep.classList.remove('accent');
+          audioEl.pause(); stopChromeSpeech(); stopAmbientSound();
+        } else btnSleep.textContent = `${rem}p`;
+      }, 15000);
+    }
+  });
+
+  // Topics UI
+  function renderTopicControls() {
+    const prev = epTopicSelect.value || topics[0];
+    epTopicSelect.innerHTML = '';
+    topics.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t; epTopicSelect.appendChild(o); });
+    if (topics.includes(prev)) epTopicSelect.value = prev;
+
+    topicStrip.innerHTML = '';
+    ['Tất cả', ...topics].forEach(t => {
+      const b = document.createElement('button');
+      b.className = 'topic-pill' + (activeTopicFilter === t ? ' active' : '');
+      b.textContent = t;
+      b.addEventListener('click', () => { activeTopicFilter = t; renderTopicControls(); renderEpisodeList(); });
+      topicStrip.appendChild(b);
+    });
+    const addBtn = document.createElement('button');
+    addBtn.className = 'topic-pill add-topic'; addBtn.textContent = '+ Chủ đề';
+    addBtn.addEventListener('click', () => {
+      const name = prompt('Nhập tên chủ đề / bộ truyện mới:');
+      if (!name || !name.trim()) return;
+      const clean = name.trim().slice(0, 28);
+      if (!topics.includes(clean)) { topics.push(clean); saveTopics(); }
+      activeTopicFilter = clean; renderTopicControls(); renderEpisodeList();
+    });
+    topicStrip.appendChild(addBtn);
+  }
+
+  // IndexedDB
+  const DB_NAME = 'StoryCastDB', STORE = 'episodes';
+  function openDB() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open(DB_NAME, 1);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE, { keyPath: 'id' }); };
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  }
+  async function dbSaveEpisode(ep) { const db = await openDB(); return new Promise((res, rej) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(ep); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
+  async function dbGetAllEpisodes() { const db = await openDB(); return new Promise((res, rej) => { const tx = db.transaction(STORE, 'readonly'); const r = tx.objectStore(STORE).getAll(); r.onsuccess = () => res((r.result || []).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))); r.onerror = () => rej(r.error); }); }
+  async function dbDeleteEpisode(id) { const db = await openDB(); return new Promise((res, rej) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).delete(id); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
+
+  const getFilteredEpisodes = () => activeTopicFilter === 'Tất cả' ? allEpisodes : allEpisodes.filter(ep => (ep.topic || 'Khác') === activeTopicFilter);
+
+  function updatePlayerHeaderUI() {
+    npTopicEl.textContent = `${currentEp.topic || 'Podcast'}${directorPlan ? ' · Đạo Diễn JSON' : ''}`;
+    npTitleEl.textContent = currentEp.title || 'Chưa chọn tập';
+    btnSaveCurrent.textContent = currentEp.saved ? 'Đã lưu ✓' : 'Lưu';
+    btnSaveCurrent.classList.toggle('saved', !!currentEp.saved);
+  }
+
+  function renderEpisodeList() {
+    dockLibCount.textContent = allEpisodes.length;
+    const list = getFilteredEpisodes();
+    libSummary.textContent = `${list.length} tập` + (activeTopicFilter === 'Tất cả' ? ' trong Thư viện' : ` · "${activeTopicFilter}"`);
+    if (!list.length) {
+      epListEl.innerHTML = `<div class="empty-state">Chưa có tập nào trong mục <b>${activeTopicFilter}</b>.<br>Bấm <b>+ Tập mới</b> để nạp Audio hoặc dán kịch bản Đạo Diễn JSON.</div>`;
+      return;
+    }
+    epListEl.innerHTML = '';
+    list.forEach(ep => {
+      const topic = ep.topic || 'Khác';
+      const scene = SCENE_META[ep.scene] ? ep.scene : 'orb3d';
+      const meta = SCENE_META[scene];
+      const hasBlob = !!ep.blob;
+      const isDir = !!(ep.text && ep.text.trim().startsWith('{') && ep.text.includes('storycast.director'));
+      const isPlaying = currentEp.id && currentEp.id === ep.id;
+
+      const card = document.createElement('div');
+      card.className = 'ep-card' + (isPlaying ? ' playing' : '');
+
+      let cover;
+      if (meta.img) { cover = document.createElement('img'); cover.className = 'ep-cover'; cover.src = meta.img; cover.alt = ''; }
+      else { cover = document.createElement('div'); cover.className = 'ep-cover'; cover.style.background = meta.grad; cover.textContent = meta.sym || '◉'; }
+      cover.addEventListener('click', () => playSavedEpisode(ep));
+
+      const body = document.createElement('div');
+      body.className = 'ep-body';
+      const d = new Date(ep.createdAt || Date.now());
+      const dateStr = `${d.getDate()}/${d.getMonth() + 1} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+      const sizeStr = hasBlob ? `${(ep.blob.size / 1048576).toFixed(1)} MB` : `${(ep.text || '').length} ký tự`;
+      body.innerHTML = `
+        <div class="ep-badges">
+          <span class="badge topic"></span>
+          <span class="badge ${hasBlob ? 'audio' : ''}">${hasBlob ? 'Audio' : 'Chrome'}</span>
+          ${isDir ? '<span class="badge dir">JSON 3D</span>' : ''}
+        </div>
+        <div class="ep-name"></div>
+        <div class="ep-sub">${dateStr} · ${sizeStr}</div>
+      `;
+      body.querySelector('.badge.topic').textContent = topic;
+      body.querySelector('.ep-name').textContent = ep.title || 'Tập chưa đặt tên';
+      body.addEventListener('click', () => playSavedEpisode(ep));
+
+      const btns = document.createElement('div');
+      btns.className = 'ep-btns';
+      if (hasBlob) {
+        const dl = document.createElement('button'); dl.className = 'ep-mini'; dl.textContent = 'Tải';
+        dl.addEventListener('click', () => downloadBlob(ep.blob, ep.title));
+        btns.appendChild(dl);
+      }
+      const mv = document.createElement('button'); mv.className = 'ep-mini'; mv.textContent = 'Đổi mục';
+      mv.addEventListener('click', async () => { ep.topic = topics[(topics.indexOf(topic) + 1) % topics.length]; await dbSaveEpisode(ep); await refreshLibrary(); });
+      const del = document.createElement('button'); del.className = 'ep-mini del'; del.textContent = 'Xóa';
+      del.addEventListener('click', async () => { await dbDeleteEpisode(ep.id); await refreshLibrary(); });
+      btns.append(mv, del);
+      card.append(cover, body, btns);
+      epListEl.appendChild(card);
+    });
+  }
+
+  async function refreshLibrary() {
+    try {
+      allEpisodes = await dbGetAllEpisodes();
+      allEpisodes.forEach(ep => { if (ep.topic && !topics.includes(ep.topic)) { topics.push(ep.topic); saveTopics(); } });
+      renderTopicControls(); renderEpisodeList();
+    } catch {}
+  }
+  renderTopicControls(); refreshLibrary();
+
+  function downloadBlob(blob, title, forceExt) {
+    if (!blob) return;
+    const u = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = u;
+    let ext = forceExt;
+    if (!ext) {
+      const m = blob.type || '';
+      ext = m.includes('mp4') ? 'mp4' : m.includes('webm') ? 'webm' : m.includes('mpeg') ? 'mp3' : 'wav';
+    }
+    a.download = `${(title || 'storycast').replace(/[^a-zA-Z0-9À-ỹ _-]/g, '').slice(0, 44) || 'storycast'}.${ext}`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(u), 5000);
+  }
+
+  // --- Studio Form Handlers ---
+  function loadChromeVoices() {
+    if (!('speechSynthesis' in window)) return;
+    const all = window.speechSynthesis.getVoices() || [];
+    const vi = all.filter(v => /^vi/i.test(v.lang));
+    const list = vi.length ? vi : all.slice(0, 12);
+    const savedV = localStorage.getItem('sc_chrome_voice') || '';
+    chromeVoiceSelect.innerHTML = '<option value="">Mặc định Google Tiếng Việt</option>';
+    list.forEach(v => { const o = document.createElement('option'); o.value = v.name; o.textContent = `${v.name.replace(/Google\s*/i, '')} (${v.lang})`; chromeVoiceSelect.appendChild(o); });
+    if (savedV) chromeVoiceSelect.value = savedV;
+  }
+  loadChromeVoices();
+  if ('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged = loadChromeVoices;
+  chromeVoiceSelect.addEventListener('change', () => localStorage.setItem('sc_chrome_voice', chromeVoiceSelect.value));
+  chromePitch.addEventListener('input', () => { pitchVal.textContent = parseFloat(chromePitch.value).toFixed(2); });
+
+  document.querySelectorAll('.mode-opt').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-opt').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active'); createSource = btn.dataset.source;
+      document.getElementById('panel-audio').style.display = createSource === 'audio' ? 'block' : 'none';
+      document.getElementById('panel-chrome').style.display = createSource === 'chrome' ? 'block' : 'none';
+    });
+  });
+
+  audioFileInput.addEventListener('change', (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    pendingAudioFile = f; audioDropLabel.classList.add('has-file');
+    audioDropText.textContent = `Đã chọn: ${f.name} (${(f.size / 1048576).toFixed(1)} MB)`;
+    if (!epTitleInput.value.trim()) epTitleInput.value = f.name.replace(/\.[^.]+$/, '');
+  });
+
+  document.getElementById('bgFileStudio').addEventListener('change', (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const url = URL.createObjectURL(f);
+    if (f.type.startsWith('video/')) { bgVideo.src = url; bgVideo.play().catch(() => {}); customBgType = 'video'; customBgImage = null; updateBadge(); }
+    else if (f.type.startsWith('image/')) { const im = new Image(); im.onload = () => { customBgImage = im; customBgType = 'image'; bgVideo.pause(); updateBadge(); }; im.src = url; }
+    setStatus(`Đã nạp nền riêng: ${f.name}`, 'ok');
+  });
+
+  document.getElementById('btnClear').addEventListener('click', () => { storyTextEl.value = ''; buildCuesFromInput(''); storyTextEl.focus(); });
+  document.getElementById('btnPaste').addEventListener('click', async () => {
+    try {
+      const txt = await navigator.clipboard.readText();
+      if (!txt) return setStatus('Clipboard đang trống.');
+      storyTextEl.value = txt; buildCuesFromInput(txt);
+      if (!epTitleInput.value.trim()) epTitleInput.value = directorPlan?.title || txt.trim().split(/\s+/).slice(0, 7).join(' ');
+      setStatus(directorPlan ? `Đã dán Kịch bản Đạo Diễn (${directorPlan.scenes.length} cảnh)!` : `Đã dán ${txt.length} ký tự.`, 'ok');
+    } catch { storyTextEl.focus(); setStatus('Chạm giữ vào khung chữ rồi chọn Dán.', 'err'); }
+  });
+
+  storyTextEl.addEventListener('input', () => buildCuesFromInput());
+  wordsPerCueEl.addEventListener('change', () => buildCuesFromInput(currentEp.text || storyTextEl.value));
+  captionOffsetEl.addEventListener('input', () => { offsetValEl.textContent = `${parseFloat(captionOffsetEl.value).toFixed(1)}s`; });
+  buildCuesFromInput();
+
+  // --- Web Audio Graph ---
+  function initAudioGraph() {
+    if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audioCtx = new AC();
+    const src = audioCtx.createMediaElementSource(audioEl);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.72;
+    recAudioDest = audioCtx.createMediaStreamDestination();
+    src.connect(analyser);
+    analyser.connect(audioCtx.destination);
+    analyser.connect(recAudioDest);
+    freqData = new Uint8Array(analyser.frequencyBinCount);
+  }
+
+  // --- Playback & Speech ---
+  function stopChromeSpeech() { speech.active = false; speech.paused = false; if ('speechSynthesis' in window) window.speechSynthesis.cancel(); }
+
+  function splitSentences(text, maxLen = 190) {
+    const paragraphs = text.split(/\n+/).map(s => s.trim()).filter(Boolean);
+    const chunks = []; let buf = '';
+    for (const p of paragraphs) {
+      const parts = p.match(/[^.!?…]+[.!?…]*/g) || [p];
+      for (const s of parts) {
+        if ((buf + ' ' + s).trim().length > maxLen && buf.length > 0) { chunks.push(buf.trim()); buf = s; }
+        else buf = (buf + ' ' + s).trim();
+      }
+      if (buf.length > maxLen * 0.7) { chunks.push(buf.trim()); buf = ''; }
+    }
+    if (buf.trim()) chunks.push(buf.trim());
+    return chunks;
+  }
+
+  function applyDirectorEpisodeDefaults() {
+    if (!directorPlan) return;
+    if (directorPlan.ratio === '9:16' && !isVertical) setRatio(true);
+    else if (directorPlan.ratio === '16:9' && isVertical) setRatio(false);
+    if (directorPlan.ambient && ambientModes.some(m => m.id === directorPlan.ambient)) {
+      setAmbientById(directorPlan.ambient);
+    }
+  }
+
+  function startChromeSpeech(ep) {
+    if (!('speechSynthesis' in window)) return setStatus('Trình duyệt chặn Giọng Chrome. Hãy mở bằng Chrome.', 'err');
+    audioEl.pause(); stopChromeSpeech();
+    buildCuesFromInput(ep.text || '');
+    applyDirectorEpisodeDefaults();
+
+    const speakableText = directorPlan ? directorPlan.fullText : (ep.text || '').trim();
+    if (!speakableText) return setStatus('Chưa có nội dung chữ để đọc.', 'err');
+    if (!directorPlan && ep.scene && SCENE_META[ep.scene]) applyScene(ep.scene, false);
+
+    const chunks = splitSentences(speakableText, 190);
+    speech.queue = chunks; speech.idx = 0;
+    speech.totalChars = chunks.reduce((s, c) => s + c.length, 0) || 1;
+    speech.chunkStartChar = 0; speech.cursorChar = 0; speech.active = true; speech.paused = false;
+    lastDirectorSceneIdx = -1;
+
+    currentEp = { ...ep, mode: 'chrome' };
+    updatePlayerHeaderUI(); renderEpisodeList();
+    btnPlay.textContent = '❚❚';
+    setStatus(directorPlan ? `Đang chạy Đạo Diễn JSON (${directorPlan.scenes.length} cảnh) bằng Giọng Chrome...` : `Đang đọc bằng Giọng Chrome...`, 'ok');
+
+    const chosen = chromeVoiceSelect.value;
+    const voices = window.speechSynthesis.getVoices() || [];
+    const voiceObj = voices.find(v => v.name === chosen) || voices.find(v => /vi[-_]?VN/i.test(v.lang)) || voices.find(v => /^vi/i.test(v.lang));
+
+    function speakNext() {
+      if (!speech.active || speech.idx >= speech.queue.length) {
+        const done = speech.active; speech.active = false; btnPlay.textContent = '▶';
+        if (done) {
+          if (exportState.active && exportState.mode === 'mediarecorder') stopMediaRecorderExport();
+          setStatus(`Đã đọc xong "${currentEp.title}".`, 'ok');
+          if (chkAutoNext.checked) playAdjacentEpisode(1, true);
+        }
+        return;
+      }
+      const chunk = speech.queue[speech.idx];
+      speech.chunkLen = chunk.length; speech.chunkStartedAt = performance.now(); speech.boundaryChar = -1;
+      const u = new SpeechSynthesisUtterance(chunk);
+      u.lang = 'vi-VN'; if (voiceObj) u.voice = voiceObj;
+      u.rate = speeds[speedIdx]; u.pitch = parseFloat(chromePitch.value) || 1.0;
+      const startChar = speech.chunkStartChar;
+      u.onboundary = (ev) => { if (typeof ev.charIndex === 'number' && ev.charIndex >= 0) { speech.boundaryChar = ev.charIndex; speech.cursorChar = startChar + ev.charIndex; } };
+      u.onend = () => {
+        if (!speech.active) return;
+        const el = Math.max(0.4, (performance.now() - speech.chunkStartedAt) / 1000);
+        const m = chunk.length / el;
+        if (m > 5 && m < 35) speech.charsPerSec = speech.charsPerSec * 0.65 + m * 0.35;
+        speech.chunkStartChar = startChar + chunk.length; speech.cursorChar = speech.chunkStartChar;
+        speech.idx++; seekBar.value = Math.min(1000, Math.floor((speech.cursorChar / speech.totalChars) * 1000));
+        speakNext();
+      };
+      u.onerror = () => { speech.active = false; btnPlay.textContent = '▶'; };
+      window.speechSynthesis.speak(u);
+    }
+    speakNext();
+  }
+
+  async function playSavedEpisode(ep) {
+    buildCuesFromInput(ep.text || ep.title || '');
+    applyDirectorEpisodeDefaults();
+    lastDirectorSceneIdx = -1;
+
+    if (ep.blob) {
+      stopChromeSpeech();
+      if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
+      currentAudioUrl = URL.createObjectURL(ep.blob);
+      audioEl.src = currentAudioUrl; audioEl.playbackRate = speeds[speedIdx]; audioEl.load();
+      if (!directorPlan && ep.scene && SCENE_META[ep.scene]) applyScene(ep.scene, false);
+      currentEp = { ...ep, mode: 'audio', saved: true };
+      updatePlayerHeaderUI(); renderEpisodeList(); switchView('player');
+      initAudioGraph();
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: ep.title || 'StoryCast', artist: ep.topic || 'StoryCast',
+          artwork: [{ src: './assets/icon-512.png', sizes: '512x512', type: 'image/png' }]
+        });
+      }
+      await audioEl.play().catch(err => setStatus('Bấm ▶ để bắt đầu phát: ' + err.message));
+      setStatus(`Đang phát "${ep.title}"`, 'ok');
+    } else {
+      switchView('player');
+      startChromeSpeech({ ...ep, saved: true });
+    }
+  }
+
+  function playAdjacentEpisode(delta, silent = false) {
+    const list = getFilteredEpisodes(); if (!list.length) return;
+    const idx = list.findIndex(e => e.id === currentEp.id);
+    if (idx === -1) { if (!silent) playSavedEpisode(list[0]); return; }
+    const n = idx + delta;
+    if (n >= 0 && n < list.length) playSavedEpisode(list[n]);
+    else if (!silent) setStatus(delta > 0 ? 'Đã ở tập cuối.' : 'Đã ở tập đầu.');
+  }
+
+  async function handleStudioSubmit(autoPlay) {
+    const raw = storyTextEl.value.trim();
+    buildCuesFromInput(raw);
+    const title = epTitleInput.value.trim() || directorPlan?.title ||
+      (pendingAudioFile ? pendingAudioFile.name.replace(/\.[^.]+$/, '') : '') ||
+      raw.split(/\s+/).slice(0, 7).join(' ') || 'Tập Podcast mới';
+    const topic = epTopicSelect.value || directorPlan?.topic || 'Khác';
+    const scene = epSceneSelect.value || currentScene;
+
+    if (createSource === 'audio') {
+      if (!pendingAudioFile) return setStatus('Chọn 1 file Audio (.wav / .mp3) trước.', 'err');
+      const ep = { id: Date.now(), title, topic, scene, mode: 'audio', text: raw, blob: pendingAudioFile, createdAt: Date.now() };
+      await dbSaveEpisode(ep); await refreshLibrary();
+      pendingAudioFile = null; audioFileInput.value = '';
+      audioDropLabel.classList.remove('has-file'); audioDropText.textContent = 'Chọn file Audio để lưu vào Thư viện';
+      if (autoPlay) await playSavedEpisode(ep);
+      else { setStatus(`Đã lưu "${title}" vào mục ${topic}.`, 'ok'); switchView('library'); }
+    } else {
+      if (!raw) return setStatus('Dán truyện hoặc JSON Đạo Diễn trước.', 'err');
+      const ep = { id: Date.now(), title, topic, scene, mode: 'chrome', text: raw, blob: null, createdAt: Date.now() };
+      await dbSaveEpisode(ep); await refreshLibrary();
+      if (autoPlay) await playSavedEpisode(ep);
+      else { setStatus(`Đã lưu "${title}" vào mục ${topic}.`, 'ok'); switchView('library'); }
+    }
+  }
+  btnSaveAndPlay.addEventListener('click', () => handleStudioSubmit(true));
+  btnSaveOnly.addEventListener('click', () => handleStudioSubmit(false));
+
+  btnSaveCurrent.addEventListener('click', async () => {
+    if (currentEp.saved) return setStatus('Tập này đã lưu trong Thư viện rồi.', 'ok');
+    const raw = currentEp.text || storyTextEl.value.trim();
+    if (!currentEp.blob && !raw) return switchView('studio');
+    const ep = {
+      id: Date.now(),
+      title: currentEp.title || directorPlan?.title || 'Tập chưa đặt tên',
+      topic: currentEp.topic || epTopicSelect.value || 'Khác',
+      scene: currentScene, mode: currentEp.blob ? 'audio' : 'chrome',
+      text: raw, blob: currentEp.blob || null, createdAt: Date.now()
+    };
+    await dbSaveEpisode(ep); currentEp = { ...ep, saved: true };
+    await refreshLibrary(); updatePlayerHeaderUI();
+    setStatus(`Đã lưu "${ep.title}" vào Thư viện!`, 'ok');
+  });
+
+  // --- Transport ---
+  async function togglePlay() {
+    if (speech.active) {
+      if (speech.paused) { window.speechSynthesis.resume(); speech.paused = false; btnPlay.textContent = '❚❚'; }
+      else { window.speechSynthesis.pause(); speech.paused = true; btnPlay.textContent = '▶'; }
+      return;
+    }
+    if (audioEl.src) {
+      initAudioGraph();
+      if (audioEl.paused) { await audioEl.play().catch(err => setStatus('Lỗi phát: ' + err.message, 'err')); if (customBgType === 'video') bgVideo.play().catch(() => {}); }
+      else audioEl.pause();
+      return;
+    }
+    if (allEpisodes.length) playSavedEpisode(allEpisodes[0]);
+    else if (storyTextEl.value.trim()) {
+      startChromeSpeech({ id: null, title: directorPlan?.title || 'Nghe thử Đạo Diễn', topic: directorPlan?.topic || 'Linh dị', scene: currentScene, text: storyTextEl.value.trim(), blob: null, saved: false });
+    } else switchView('studio');
+  }
+  btnPlay.addEventListener('click', togglePlay);
+  btnBack.addEventListener('click', () => { if (!speech.active) audioEl.currentTime = Math.max(0, audioEl.currentTime - 15); });
+  btnFwd.addEventListener('click', () => { if (!speech.active) audioEl.currentTime = Math.min(audioEl.duration || 0, audioEl.currentTime + 15); });
+  btnPrevEp.addEventListener('click', () => playAdjacentEpisode(-1));
+  btnNextEp.addEventListener('click', () => playAdjacentEpisode(1));
+  btnSpeed.addEventListener('click', () => { speedIdx = (speedIdx + 1) % speeds.length; audioEl.playbackRate = speeds[speedIdx]; btnSpeed.textContent = speeds[speedIdx].toFixed(2).replace(/\.00$/, '.0') + 'x'; });
+
+  audioEl.addEventListener('play', () => { btnPlay.textContent = '❚❚'; if (pipStreamReady && pipVideo.paused) pipVideo.play().catch(() => {}); });
+  audioEl.addEventListener('pause', () => { if (!speech.active) btnPlay.textContent = '▶'; });
+  audioEl.addEventListener('ended', () => {
+    if (exportState.active && exportState.mode === 'mediarecorder') stopMediaRecorderExport();
+    if (chkAutoNext.checked && !exportState.active) playAdjacentEpisode(1, true);
+  });
+
+  seekBar.addEventListener('input', () => { if (!speech.active && audioEl.duration) audioEl.currentTime = (seekBar.value / 1000) * audioEl.duration; });
+  function fmtTime(sec) { if (!sec || !isFinite(sec)) return '00:00'; return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`; }
+  audioEl.addEventListener('timeupdate', () => {
+    if (speech.active) return;
+    curTimeEl.textContent = fmtTime(audioEl.currentTime);
+    durTimeEl.textContent = fmtTime(audioEl.duration);
+    if (audioEl.duration) seekBar.value = Math.floor((audioEl.currentTime / audioEl.duration) * 1000);
+  });
+
+  // PiP
+  async function togglePiP() {
+    try {
+      if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return; }
+      if (!document.pictureInPictureEnabled) return setStatus('Trình duyệt chưa hỗ trợ PiP.', 'err');
+      if (!pipStreamReady) { pipVideo.srcObject = canvas.captureStream(30); await pipVideo.play(); pipStreamReady = true; }
+      else if (pipVideo.paused) await pipVideo.play();
+      await pipVideo.requestPictureInPicture();
+      setStatus('Đã bật cửa sổ nổi PiP.', 'ok');
+    } catch (err) { setStatus('Lỗi PiP: ' + err.message, 'err'); }
+  }
+  document.getElementById('btnPip').addEventListener('click', togglePiP);
+  document.getElementById('btnPipTop').addEventListener('click', togglePiP);
+  pipVideo.addEventListener('pause', () => { if (document.pictureInPictureElement && !audioEl.paused) audioEl.pause(); });
+  pipVideo.addEventListener('play', () => { if (document.pictureInPictureElement && audioEl.paused && audioEl.src) audioEl.play().catch(() => {}); });
+
+  // =========================================================================
+  // 6. FAST WEBCODECS MP4 EXPORT (Mediabunny) + AUTOMATIC FALLBACK MediaRecorder (#1)
+  // =========================================================================
+  function computeOfflineEnvelope(audioBuffer, fps = 30) {
+    const ch0 = audioBuffer.getChannelData(0);
+    const sr = audioBuffer.sampleRate;
+    const totalFrames = Math.max(1, Math.ceil(audioBuffer.duration * fps));
+    const samplesPerFrame = Math.floor(sr / fps);
+    const envs = new Float32Array(totalFrames);
+    let sm = 0.05;
+    const dt = 1 / fps;
+    const att = 1 - Math.exp(-dt / 0.035);
+    const rel = 1 - Math.exp(-dt / 0.120);
+    for (let f = 0; f < totalFrames; f++) {
+      const s0 = f * samplesPerFrame;
+      const s1 = Math.min(ch0.length, s0 + samplesPerFrame);
+      let sum = 0;
+      for (let i = s0; i < s1; i += 4) sum += ch0[i] * ch0[i];
+      const rms = Math.sqrt(sum / Math.max(1, (s1 - s0) / 4));
+      const norm = Math.min(1, rms * 3.8);
+      sm += (norm - sm) * (norm > sm ? att : rel);
+      envs[f] = sm;
+    }
+    return { envs, totalFrames, duration: audioBuffer.duration };
+  }
+
+  async function tryFastWebCodecsExport() {
+    if (typeof VideoEncoder === 'undefined' || !currentEp.blob) return false;
+    let mb;
+    try {
+      setStatus('Đang nạp lõi xuất MP4 siêu tốc (WebCodecs / Mediabunny)...');
+      mb = await import('https://cdn.jsdelivr.net/npm/mediabunny/+esm');
+      if (!mb || !mb.Output || !mb.Mp4OutputFormat || !mb.BufferTarget || !mb.CanvasSource) return false;
+    } catch {
+      return false;
+    }
+
+    audioEl.pause();
+    stopChromeSpeech();
+    exportState.active = true;
+    exportState.mode = 'webcodecs';
+    exportState.cancelled = false;
+    btnExportVideo.disabled = true;
+    btnCancel.style.display = 'inline-block';
+    exportProgress.style.display = 'block';
+    exportProgressFill.style.width = '2%';
+
+    let wakeLock = null;
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch {}
+
+    try {
+      setStatus('Đang giải mã sóng âm để đồng bộ 3D từng khung hình...');
+      initAudioGraph();
+      const ab = await currentEp.blob.arrayBuffer();
+      const decoded = await audioCtx.decodeAudioData(ab.slice(0));
+      const fps = 30;
+      const { envs, totalFrames, duration } = computeOfflineEnvelope(decoded, fps);
+
+      const target = new mb.BufferTarget();
+      const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target });
+
+      const videoSource = new mb.CanvasSource(canvas, {
+        codec: 'avc',
+        bitrate: isVertical ? 2800000 : 3500000
+      });
+      output.addVideoTrack(videoSource, { frameRate: fps });
+
+      let audioSource = null;
+      if (mb.AudioBufferSource) {
+        audioSource = new mb.AudioBufferSource({ codec: 'aac', bitrate: 128000 });
+        output.addAudioTrack(audioSource);
+      }
+
+      await output.start();
+      if (audioSource) {
+        await audioSource.add(decoded);
+        audioSource.close();
+      }
+
+      const t0 = performance.now();
+      for (let f = 0; f < totalFrames; f++) {
+        if (exportState.cancelled) throw new Error('CANCELLED');
+        const tSec = f / fps;
+        const e = envs[f];
+        // Render deterministic frame at exact tSec with exact RMS voice envelope!
+        renderCompositeFrame(tSec, e, e * 0.85, duration, true);
+        await videoSource.add(tSec, 1 / fps);
+
+        if (f % 10 === 0 || f === totalFrames - 1) {
+          const pct = Math.round(((f + 1) / totalFrames) * 100);
+          const speedX = ((f + 1) / fps) / Math.max(0.1, (performance.now() - t0) / 1000);
+          exportProgressFill.style.width = `${pct}%`;
+          updateBadge(`MP4 ${pct}% · ${speedX.toFixed(1)}x`);
+          setStatus(`Đang xuất MP4 siêu tốc: ${pct}% (tốc độ ${speedX.toFixed(1)}x thời gian thật)...`);
+          await new Promise(r => setTimeout(r, 0));
+        }
+      }
+
+      videoSource.close();
+      await output.finalize();
+
+      const mp4Blob = new Blob([target.buffer], { type: 'video/mp4' });
+      downloadBlob(mp4Blob, `${currentEp.title || 'storycast'}-${isVertical ? '9x16' : '16x9'}`, 'mp4');
+      setStatus(`Hoàn tất xuất MP4 siêu tốc (${(mp4Blob.size / 1048576).toFixed(1)} MB) vào thư mục Tải xuống!`, 'ok');
+      return true;
+    } catch (err) {
+      if (err.message === 'CANCELLED') {
+        setStatus('Đã hủy xuất MP4.');
+        return true;
+      }
+      console.warn('WebCodecs export fallback:', err);
+      return false; // Let caller seamlessly fall back to MediaRecorder
+    } finally {
+      if (wakeLock) wakeLock.release().catch(() => {});
+      exportState.active = false; exportState.mode = '';
+      btnExportVideo.disabled = false; btnCancel.style.display = 'none';
+      exportProgress.style.display = 'none'; exportProgressFill.style.width = '0%';
+      updateBadge();
+    }
+  }
+
+  async function startMediaRecorderExport() {
+    if (typeof MediaRecorder === 'undefined') return setStatus('Trình duyệt không hỗ trợ xuất video.', 'err');
+    const cands = [
+      { mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4' },
+      { mime: 'video/mp4', ext: 'mp4' },
+      { mime: 'video/webm;codecs=vp9,opus', ext: 'webm' },
+      { mime: 'video/webm', ext: 'webm' }
+    ];
+    let picked = cands.find(c => MediaRecorder.isTypeSupported(c.mime)) || { mime: '', ext: 'webm' };
+
+    const tracks = [...canvas.captureStream(30).getVideoTracks()];
+    if (audioEl.src) {
+      initAudioGraph();
+      if (recAudioDest) recAudioDest.stream.getAudioTracks().forEach(t => tracks.push(t));
+      if (audioEl.paused) await audioEl.play().catch(() => {});
+    }
+    const stream = new MediaStream(tracks);
+    try { exportState.mr = new MediaRecorder(stream, picked.mime ? { mimeType: picked.mime, videoBitsPerSecond: 3000000 } : undefined); }
+    catch { exportState.mr = new MediaRecorder(stream); }
+
+    exportState.chunks = []; exportState.active = true; exportState.mode = 'mediarecorder';
+    exportState.startedAt = Date.now();
+    exportState.mimeType = picked.mime || exportState.mr.mimeType || 'video/webm';
+    exportState.ext = exportState.mimeType.includes('mp4') ? 'mp4' : 'webm';
+
+    exportState.mr.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) exportState.chunks.push(ev.data); };
+    exportState.mr.onstop = () => {
+      const blob = new Blob(exportState.chunks, { type: exportState.mimeType });
+      downloadBlob(blob, `${currentEp.title || 'storycast'}-${isVertical ? '9x16' : '16x9'}`, exportState.ext);
+      setStatus(`Đã xuất video .${exportState.ext.toUpperCase()} (${(blob.size / 1048576).toFixed(1)} MB)!`, 'ok');
+      exportState.active = false; exportState.mode = '';
+      clearInterval(exportState.timerId);
+      btnExportVideo.textContent = 'Xuất MP4'; btnExportVideo.classList.remove('rec-active');
+      updateBadge();
+    };
+    exportState.mr.start(1000);
+    btnExportVideo.textContent = 'Dừng & Lưu'; btnExportVideo.classList.add('rec-active');
+    exportState.timerId = setInterval(updateBadge, 500);
+    updateBadge();
+    setStatus('Đang ghi video trực tiếp (MediaRecorder)... Bấm "Dừng & Lưu" khi xong.', 'ok');
+  }
+
+  function stopMediaRecorderExport() {
+    if (exportState.mr && exportState.mr.state !== 'inactive') exportState.mr.stop();
+  }
+
+  btnCancel.addEventListener('click', () => {
+    exportState.cancelled = true;
+    if (exportState.mode === 'mediarecorder') stopMediaRecorderExport();
+  });
+
+  btnExportVideo.addEventListener('click', async () => {
+    if (exportState.active) {
+      if (exportState.mode === 'mediarecorder') stopMediaRecorderExport();
+      else exportState.cancelled = true;
+      return;
+    }
+    if (currentEp.blob) {
+      const ok = await tryFastWebCodecsExport();
+      if (!ok) {
+        setStatus('Chuyển sang chế độ ghi trực tiếp MediaRecorder...');
+        startMediaRecorderExport();
+      }
+    } else {
+      startMediaRecorderExport();
+    }
+  });
+
+  // Optional Gemini TTS API
+  function base64ToBytes(b64) { const bin = atob(b64); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+  function buildWavBlob(pcmArrays, sr = 24000) {
+    let len = 0; for (const a of pcmArrays) len += a.length;
+    const buf = new ArrayBuffer(44 + len), v = new DataView(buf);
+    const ws = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    ws(0, 'RIFF'); v.setUint32(4, 36 + len, true); ws(8, 'WAVE'); ws(12, 'fmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); ws(36, 'data'); v.setUint32(40, len, true);
+    const out = new Uint8Array(buf, 44); let off = 0; for (const a of pcmArrays) { out.set(a, off); off += a.length; }
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+  btnGenGemini.addEventListener('click', async () => {
+    const key = apiKeyEl.value.trim().split(/[\n,;\s]+/)[0];
+    const raw = storyTextEl.value.trim();
+    if (!key) return setStatus('Nhập Gemini API Key trước.', 'err');
+    if (!raw) return setStatus('Chưa có truyện.', 'err');
+    localStorage.setItem('sc_api_key', apiKeyEl.value.trim());
+    localStorage.setItem('sc_model', modelIdEl.value.trim());
+    localStorage.setItem('sc_voice', voiceNameEl.value);
+    buildCuesFromInput(raw);
+    const speakText = directorPlan ? directorPlan.fullText : raw;
+    const chunks = splitSentences(speakText, 3200);
+    btnGenGemini.disabled = true;
+    const pcmParts = []; let sr = 24000;
+    try {
+      for (let i = 0; i < chunks.length; i++) {
+        setStatus(`Đang tạo giọng AI đoạn ${i + 1}/${chunks.length}...`);
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelIdEl.value.trim())}:generateContent?key=${encodeURIComponent(key)}`;
+        const res = await fetch(url, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: chunks[i] }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voiceNameEl.value } } } } })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+        const part = data.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
+        if (!part) throw new Error('API không trả audio.');
+        const rm = (part.inlineData.mimeType || '').match(/rate=(\d+)/); if (rm) sr = parseInt(rm[1], 10);
+        let bytes = base64ToBytes(part.inlineData.data);
+        if (bytes.length > 44 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46) bytes = bytes.slice(44);
+        pcmParts.push(bytes);
+      }
+      const wav = buildWavBlob(pcmParts, sr);
+      const ep = { id: Date.now(), title: epTitleInput.value.trim() || directorPlan?.title || 'Gemini Podcast', topic: epTopicSelect.value || 'Linh dị', scene: epSceneSelect.value || 'orb3d', mode: 'audio', text: raw, blob: wav, createdAt: Date.now() };
+      await dbSaveEpisode(ep); await refreshLibrary(); await playSavedEpisode(ep);
+    } catch (err) { setStatus('Lỗi Gemini TTS: ' + err.message, 'err'); }
+    finally { btnGenGemini.disabled = false; }
+  });
+
+  // =========================================================================
+  // 7. COMPOSITE RENDERER (WebGL 3D + Rive + User Photos + Kinetic Captions)
+  // =========================================================================
+  let rainStreaks = [], inkPlumes = [], inkEmbers = [], dustMotes = [];
+  function reinitAmbientParticles() {
+    rainStreaks = Array.from({ length: 100 }, () => {
+      const n = Math.random() > 0.45;
+      return { x: Math.random() * W, y: Math.random() * H, len: n ? 32 : 16, vy: n ? 8.5 : 4.2, vx: n ? -1.4 : -0.7, w: n ? 1.8 : 1.0, a: n ? 0.55 : 0.28 };
+    });
+    inkPlumes = Array.from({ length: 12 }, () => ({ x: Math.random() * W, y: H * (0.38 + Math.random() * 0.32), rx: 140 + Math.random() * 140, ry: 42, vx: 0.55, a: 0.14 }));
+    inkEmbers = Array.from({ length: 28 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 1.8 + Math.random() * 1.8, vx: 0.4, vy: -0.6, ph: Math.random() * 6.28 }));
+    dustMotes = Array.from({ length: 50 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 1.2 + Math.random() * 1.8, vx: 0.12, vy: -0.35, a: 0.55, ph: Math.random() * 6.28 }));
+  }
+  reinitAmbientParticles();
+
+  function drawCover(media, mw, mh, zoom = 1.0) {
+    const sc = Math.max(W / mw, H / mh) * zoom;
+    ctx.drawImage(media, (W - mw * sc) / 2, (H - mh * sc) / 2, mw * sc, mh * sc);
+  }
+
+  function resolveCueAt(ratio, nowMs) {
+    if (!cues.length) return { cueIdx: 0, cue: null, words: ['StoryCast', '3D', 'GPU'], activeWordIdx: -1 };
+    let cueIdx = cues.length - 1;
+    for (let i = 0; i < cues.length; i++) {
+      if (ratio >= cues[i].startRatio && ratio <= cues[i].endRatio) { cueIdx = i; break; }
+    }
+    const c = cues[cueIdx];
+    const lp = Math.max(0, Math.min(0.999, (ratio - c.startRatio) / Math.max(0.0001, c.endRatio - c.startRatio)));
+    return { cueIdx, cue: c, words: c.words, activeWordIdx: Math.floor(lp * c.words.length) };
+  }
+
+  function drawKineticCaptions(words, activeIdx, emphasisWord, centerY, pal, cueAge, wordAge) {
+    const styleId = typoStyles[typoIdx].id;
+    const easeOut = 1 - Math.pow(1 - Math.min(1, cueAge), 3);
+    const wordSpring = wordAge < 1 ? (1 + 0.15 * Math.sin(wordAge * Math.PI)) : 1.07;
+    const slideY = (1 - easeOut) * (styleId === 'minimal' ? 8 : 22);
+    const emphLow = (emphasisWord || '').toLowerCase();
+
+    const baseSize = isVertical ? 44 : 50;
+    const fontSize = styleId === 'minimal' ? Math.round(baseSize * 0.84) : (words.length <= 4 ? baseSize : Math.round(baseSize * 0.92));
+    ctx.save();
+    ctx.font = `800 ${fontSize}px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif`;
+    ctx.textBaseline = 'middle';
+
+    const maxW = W * 0.86;
+    const spaceW = ctx.measureText(' ').width * 1.12;
+    const lines = []; let line = [], lineW = 0;
+    words.forEach((w, idx) => {
+      const ww = ctx.measureText(w).width;
+      if (line.length && lineW + spaceW + ww > maxW) { lines.push(line); line = [{ w, idx, ww }]; lineW = ww; }
+      else { line.push({ w, idx, ww }); lineW += (line.length > 1 ? spaceW : 0) + ww; }
+    });
+    if (line.length) lines.push(line);
+
+    const lineH = fontSize * 1.32;
+    const startY = centerY - ((lines.length - 1) * lineH) / 2 + slideY;
+
+    if (styleId === 'minimal') {
+      const boxH = lines.length * lineH + 22;
+      const boxW = Math.min(W * 0.9, Math.max(...lines.map(ln => ln.reduce((s, i) => s + i.ww, 0) + spaceW * (ln.length - 1))) + 44);
+      ctx.fillStyle = `rgba(4, 4, 10, ${0.68 * easeOut})`;
+      ctx.beginPath(); ctx.roundRect((W - boxW) / 2, startY - lineH / 2 - 11, boxW, boxH, 18); ctx.fill();
+    }
+
+    lines.forEach((ln, li) => {
+      const totalW = ln.reduce((s, i) => s + i.ww, 0) + spaceW * (ln.length - 1);
+      let x = (W - totalW) / 2;
+      const y = startY + li * lineH;
+      ln.forEach(item => {
+        const isCur = item.idx === activeIdx;
+        const isPast = item.idx < activeIdx;
+        const isEmph = emphLow && emphLow.includes(item.w.toLowerCase().replace(/[.,!?;:…\u0022\u0027()]/g, '')) && item.w.length >= 2;
+
+        ctx.save();
+        const cx = x + item.ww / 2;
+        const lift = isCur && styleId === 'kinetic' ? -6 * Math.sin(Math.min(1, wordAge) * Math.PI * 0.7) : 0;
+        const scale = (isCur && styleId !== 'minimal' ? wordSpring : 1.0) * (isEmph ? 1.09 : 1.0);
+        ctx.translate(cx, y + lift); ctx.scale(scale, scale);
+
+        if ((isCur || isEmph) && styleId === 'glow') {
+          ctx.fillStyle = pal.glow;
+          ctx.beginPath(); ctx.roundRect(-item.ww / 2 - 11, -fontSize * 0.62, item.ww + 22, fontSize * 1.24, 14); ctx.fill();
+        }
+        if ((isCur || isEmph) && styleId === 'kinetic') {
+          ctx.fillStyle = pal.accent;
+          ctx.globalAlpha = (isCur ? 0.92 : 0.55) * easeOut;
+          ctx.beginPath(); ctx.roundRect(-item.ww * 0.44, fontSize * 0.56, item.ww * 0.88, 4.5, 2.5); ctx.fill();
+        }
+
+        ctx.globalAlpha = easeOut * (isCur ? 1.0 : isEmph ? 0.96 : isPast ? 0.86 : 0.42);
+        ctx.shadowColor = (isCur || isEmph) ? pal.glow : 'rgba(0,0,0,0.95)';
+        ctx.shadowBlur = (isCur || isEmph) ? 26 : 12;
+        ctx.fillStyle = isEmph ? pal.accent : (isCur ? '#ffffff' : isPast ? '#f1f5f9' : '#cbd5e1');
+        ctx.fillText(item.w, -item.ww / 2, 0);
+        ctx.restore();
+        x += item.ww + spaceW;
+      });
+    });
+    ctx.restore();
+  }
+
+  function drawAudioWave(yBase, color, energy, timeSec) {
+    const count = isVertical ? 26 : 36;
+    const barW = isVertical ? 4 : 4.5, gap = isVertical ? 6 : 7;
+    const startX = (W - (count * barW + (count - 1) * gap)) / 2;
+    ctx.fillStyle = color;
+    for (let i = 0; i < count; i++) {
+      const m = Math.abs(i - count / 2);
+      let val = 0.08;
+      if (!exportState.active && analyser && !audioEl.paused) {
+        val = freqData[Math.min(freqData.length - 1, Math.floor(m * 1.4))] / 255;
+      } else {
+        val = Math.max(0.08, (energy + wordPulse * 0.35) * (0.42 + 0.58 * Math.abs(Math.sin(timeSec * 5.6 + i * 0.5))));
+      }
+      const h = Math.max(4, val * 28);
+      ctx.beginPath(); ctx.roundRect(startX + i * (barW + gap), yBase - h / 2, barW, h, 3); ctx.fill();
+    }
+  }
+
+  // Deterministic composite frame renderer (used by BOTH Live 60fps loop AND Fast WebCodecs MP4 export!)
+  function renderCompositeFrame(timeSec, energy, bass, durationSec = 0, isOfflineExport = false) {
+    const nowMs = isOfflineExport ? timeSec * 1000 : performance.now();
+
+    // Determine playback ratio
+    let ratio = 0;
+    let isPlaying = false;
+    if (isOfflineExport && durationSec > 0) {
+      const off = parseFloat(captionOffsetEl.value) || 0;
+      ratio = Math.max(0, Math.min(0.999, (timeSec + off) / durationSec));
+      isPlaying = true;
+    } else if (speech.active) {
+      const est = speech.boundaryChar >= 0
+        ? speech.boundaryChar
+        : Math.min(speech.chunkLen - 1, ((nowMs - speech.chunkStartedAt) / 1000) * speech.charsPerSec);
+      speech.cursorChar = speech.chunkStartChar + est;
+      seekBar.value = Math.min(1000, Math.floor((speech.cursorChar / speech.totalChars) * 1000));
+      ratio = Math.max(0, Math.min(0.999, speech.cursorChar / speech.totalChars));
+      isPlaying = true;
+    } else if (!audioEl.paused && audioEl.duration && isFinite(audioEl.duration)) {
+      const off = parseFloat(captionOffsetEl.value) || 0;
+      ratio = Math.max(0, Math.min(0.999, (audioEl.currentTime + off) / audioEl.duration));
+      isPlaying = true;
+    } else {
+      // Gentle preview loop cycling through cues when idle so 3D Director demo comes alive immediately
+      const cycleSec = Math.max(8, (cues.length || 1) * 2.4);
+      ratio = (timeSec % cycleSec) / cycleSec;
+    }
+
+    const { cueIdx, cue, words, activeWordIdx } = resolveCueAt(ratio, nowMs);
+
+    if (cueIdx !== lastCueIdx) {
+      lastCueIdx = cueIdx;
+      cueChangedAt = nowMs;
+      wordPulse = 1.0;
+    }
+    if (activeWordIdx !== lastWordIdx) {
+      lastWordIdx = activeWordIdx;
+      wordChangedAt = nowMs;
+      wordPulse = Math.max(wordPulse, 0.88);
+    }
+    wordPulse *= isOfflineExport ? 0.86 : 0.90;
+
+    // Apply Director JSON scene / mood / zoom / haptic / Rive triggers when entering a new scene!
+    if (cue && cue.sceneIdx !== lastDirectorSceneIdx) {
+      lastDirectorSceneIdx = cue.sceneIdx;
+      if (cue.scene && SCENE_META[cue.scene] && cue.scene !== currentScene) {
+        applyScene(cue.scene, false);
+      }
+      if (cue.mood && MOOD_PALETTES[cue.mood] && cue.mood !== currentMood) {
+        applyMood(cue.mood, false);
+      }
+      targetZoom = cue.cameraZoom || 1.0;
+      if (!isOfflineExport && isPlaying && hapticEnabled && cue.haptic && navigator.vibrate) {
+        navigator.vibrate([35, 30, 20]);
+      }
+      if (cue.riveTrigger && riveState.loaded) {
+        const trig = riveState.triggers[cue.riveTrigger.toLowerCase()];
+        if (trig) { try { trig.fire(); } catch {} }
+      }
+    }
+
+    currentZoom += (targetZoom - currentZoom) * 0.08;
+    gyroX += (gyroTargetX - gyroX) * 0.08;
+    gyroY += (gyroTargetY - gyroY) * 0.08;
+
+    const pal = MOOD_PALETTES[currentMood] || MOOD_PALETTES.mystic;
+    const react = Math.min(1, energy + wordPulse * 0.35);
+
+    // ---- DRAW BACKGROUND LAYER ----
+    if (customBgType === 'video' && bgVideo.readyState >= 2) {
+      drawCover(bgVideo, bgVideo.videoWidth, bgVideo.videoHeight, currentZoom);
+    } else if (customBgType === 'image' && customBgImage) {
+      drawCover(customBgImage, customBgImage.width, customBgImage.height, currentZoom * (1.03 + 0.02 * Math.sin(timeSec * 0.4)));
+    } else if (SCENE_META[currentScene]?.gpu && glReady) {
+      renderWebGLShader(currentScene, timeSec, energy, bass, wordPulse, gyroX, gyroY, currentZoom, currentMood);
+      ctx.drawImage(glCanvas, 0, 0, W, H);
+    } else if (currentScene === 'rive') {
+      ctx.fillStyle = '#06060b'; ctx.fillRect(0, 0, W, H);
+      if (riveState.loaded) {
+        const val = (cue && typeof cue.riveInput === 'number') ? cue.riveInput : Math.round(react * 100);
+        riveState.numInputs.forEach(inp => { try { inp.value = val; } catch {} });
+        ctx.drawImage(riveCanvas, 0, 0, W, H);
+      } else {
+        // Sleek vector placeholder inviting user to load a .riv file
+        const cx = W / 2, cy = H * 0.38;
+        ctx.strokeStyle = pal.accent; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(cx, cy, 56 + react * 28, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.82)'; ctx.font = '700 20px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('Bấm nút "Nạp .riv" để chạy hoạt ảnh Rive', cx, cy + 108);
+        ctx.textAlign = 'left';
+      }
+    } else if (currentScene === 'rain') {
+      const im = builtInImages.rain;
+      if (im && im.complete && im.naturalWidth) drawCover(im, im.naturalWidth, im.naturalHeight, currentZoom * 1.04);
+      else { ctx.fillStyle = '#07131a'; ctx.fillRect(0, 0, W, H); }
+      ctx.lineCap = 'round';
+      for (const d of rainStreaks) {
+        d.y += d.vy * (1 + react * 0.8); d.x += d.vx;
+        if (d.y > H + 40) { d.y = -40; d.x = Math.random() * (W + 80); }
+        ctx.strokeStyle = `rgba(195,240,255,${Math.min(0.9, d.a + wordPulse * 0.2)})`; ctx.lineWidth = d.w;
+        ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + d.vx * 3, d.y + d.len); ctx.stroke();
+      }
+    } else if (currentScene === 'ink') {
+      const im = builtInImages.ink;
+      if (im && im.complete && im.naturalWidth) drawCover(im, im.naturalWidth, im.naturalHeight, currentZoom * 1.04);
+      else { ctx.fillStyle = '#09090b'; ctx.fillRect(0, 0, W, H); }
+      for (const m of inkPlumes) {
+        m.x += m.vx * (1 + react); if (m.x - m.rx > W) m.x = -m.rx;
+        ctx.save(); ctx.translate(m.x, m.y); ctx.scale(1, m.ry / m.rx);
+        const g = ctx.createRadialGradient(0, 0, 10, 0, 0, m.rx);
+        g.addColorStop(0, `rgba(225,232,240,${m.a})`); g.addColorStop(1, 'rgba(225,232,240,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, m.rx, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      }
+      for (const e of inkEmbers) {
+        e.x += e.vx + Math.sin(timeSec + e.ph) * 0.2; e.y += e.vy * (1 + react);
+        if (e.y < -10) { e.y = H + 10; e.x = Math.random() * W; }
+        ctx.fillStyle = `rgba(251,113,133,${0.55 + wordPulse * 0.35})`;
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (currentScene === 'cassette') {
+      const im = builtInImages.cassette;
+      if (im && im.complete && im.naturalWidth) drawCover(im, im.naturalWidth, im.naturalHeight, currentZoom * 1.03);
+      else { ctx.fillStyle = '#140c07'; ctx.fillRect(0, 0, W, H); }
+      for (const p of dustMotes) {
+        p.x += p.vx; p.y += p.vy * (1 + react);
+        if (p.y < -8) { p.y = H + 8; p.x = Math.random() * W; }
+        ctx.fillStyle = `rgba(254,215,145,${p.a})`;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Bottom legibility vignette + Kinetic Captions + Wave + Progress hairline
+    const vig = ctx.createLinearGradient(0, H * 0.50, 0, H);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(4,4,8,0.88)');
+    ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
+
+    const cueAge = Math.max(0, (nowMs - cueChangedAt) / 280);
+    const wordAge = Math.max(0, (nowMs - wordChangedAt) / 220);
+    const capY = H * (isVertical ? 0.67 : 0.74);
+    const waveY = H * (isVertical ? 0.85 : 0.90);
+
+    drawKineticCaptions(words, activeWordIdx, cue?.emphasisWord || '', capY, pal, cueAge, wordAge);
+    drawAudioWave(waveY, pal.accent, energy, timeSec);
+
+    if (isPlaying || isOfflineExport) {
+      ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(0, H - 4, W, 4);
+      ctx.fillStyle = pal.accent; ctx.fillRect(0, H - 4, W * ratio, 4);
+    }
+  }
+
+  // Main live animation loop with real 35ms attack / 120ms release envelope + Auto-Ducking
+  let bgTimer = null;
+  const startWall = performance.now();
+
+  function liveTick() {
+    if (exportState.active && exportState.mode === 'webcodecs') return;
+    const now = performance.now();
+    const dt = Math.min(0.1, Math.max(0.004, (now - lastFrameMs) / 1000));
+    lastFrameMs = now;
+    const timeSec = (now - startWall) / 1000;
+
+    // Raw voice amplitude & bass
+    let rawE = 0.08, rawBass = 0.06;
+    if (analyser && !audioEl.paused) {
+      analyser.getByteFrequencyData(freqData);
+      let sum = 0, bSum = 0;
+      for (let i = 0; i < 36; i++) sum += freqData[i];
+      for (let i = 0; i < 8; i++) bSum += freqData[i];
+      rawE = Math.min(1, (sum / (36 * 255)) * 1.55);
+      rawBass = Math.min(1, (bSum / (8 * 255)) * 1.45);
+    } else if (speech.active && !speech.paused) {
+      rawE = 0.28 + 0.30 * Math.abs(Math.sin(timeSec * 4.8)) + wordPulse * 0.25;
+      rawBass = rawE * 0.8;
+    } else {
+      // Gentle living breathing idle state
+      rawE = 0.10 + 0.06 * Math.sin(timeSec * 1.8);
+      rawBass = 0.08 + 0.04 * Math.cos(timeSec * 1.3);
+    }
+
+    // Smooth 35ms Attack / 120ms Release envelope (AIOrb standard)
+    const att = 1 - Math.exp(-dt / 0.035);
+    const rel = 1 - Math.exp(-dt / 0.120);
+    envEnergy += (rawE - envEnergy) * (rawE > envEnergy ? att : rel);
+    envBass += (rawBass - envBass) * (rawBass > envBass ? att : rel);
+
+    // Web Audio Auto-Ducking for ambient rain / horror drone
+    if (ambGain && audioCtx) {
+      const baseVol = ambientModes[ambientIdx].id === 'rain' ? 0.16 : 0.14;
+      const speaking = (!audioEl.paused && audioEl.src) || (speech.active && !speech.paused);
+      const duck = speaking ? Math.max(0.32, 1.0 - envEnergy * 1.15) : 1.0;
+      ambGain.gain.setTargetAtTime(baseVol * duck, audioCtx.currentTime, 0.12);
+    }
+
+    renderCompositeFrame(timeSec, envEnergy, envBass, audioEl.duration || 0, false);
+  }
+
+  function loop() {
+    liveTick();
+    if (!document.hidden) requestAnimationFrame(loop);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (!bgTimer) bgTimer = setInterval(liveTick, 33); }
+    else { if (bgTimer) { clearInterval(bgTimer); bgTimer = null; } requestAnimationFrame(loop); }
+  });
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
