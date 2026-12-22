@@ -1,25 +1,22 @@
-# CHANGELOG · StoryCast v6 (Mobile 3D Shader & Director Studio)
+# CHANGELOG · StoryCast v6.1 (Motion Comic + 3D Shader Director)
 
 ## Link chạy thật & Bản build APK
 
 - Cập nhật ngày 23/12/2026.
-- [Mở StoryCast v6 trên GitHub Pages](https://meowmetalrock-sudo.github.io/storycast-app/)
-- [Tải StoryCast v6 cho Android](https://github.com/meowmetalrock-sudo/storycast-app/releases/download/v6.0/StoryCast-Podcast-v6.apk)
+- [Mở StoryCast v6.1](https://meowmetalrock-sudo.github.io/storycast-app/)
+- [Tải APK v6.1](https://github.com/meowmetalrock-sudo/storycast-app/releases/download/v6.1/StoryCast-Podcast-v6.1.apk)
+- Bản phát hành giữ Mưa Đêm thay Cầu 3D và dừng vẽ khi đứng yên. Motion Comic nhận nhiều ảnh trong một lần chọn.
 
 > **Tệp bàn giao duy nhất cho AI và GitHub.** Chỉ cần gửi tệp `CHANGELOG.md` này cho AI viết truyện hoặc AI lập trình để nắm trọn kiến trúc, hợp đồng JSON Đạo Diễn (`storycast.director.v1`), tích hợp Rive (`.riv`) và các bộ prompt chuẩn.
 
 ---
 
-## 6.1 · Giảm tải khi nghe trên điện thoại
-
-- Thay Cầu 3D bằng Mưa Đêm, kể cả khi mở tập hoặc JSON cũ dùng orb3d. Mẫu JSON chỉ nạp khi bấm nút.
-- Trình phát dừng vẽ khi đứng yên. Chỉ khởi tạo WebGL khi chọn cảnh GPU; lớp shader dùng một phần tư số pixel. Giải phóng file nền riêng khi thay cảnh.
-
 ## 1. Bản đồ kiến trúc & Lịch sử phiên bản
 
 | Phiên bản | Thay đổi chính | Trạng thái |
 |---|---|---|
-| **v6.0** | Xóa 3 cảnh vẽ 2D sơ sài của v5. Nâng cấp **3 Engine WebGL GLSL 3D chạy thẳng trên GPU điện thoại** (`orb3d`, `wave3d`, `circuit`) với bộ lọc bao biên âm thanh **35ms attack / 120ms release**, cảm biến nghiêng Gyroscope, tách riêng **Cảnh (Scene)** và **Cảm xúc (Mood)**. Tích hợp **Đạo diễn JSON (#3)**, **Rive State Machine Runtime (#5)**, **Âm thanh môi trường Web Audio Auto-Ducking + Rung xúc giác Haptics (#4)**, và **Xuất MP4 siêu tốc WebCodecs (`Mediabunny`)** tự lùi về `MediaRecorder` khi offline. | Bản hiện hành |
+| **v6.1** | Thêm chế độ **Bộ Ảnh Truyện Motion Comic (`scene: "image"`)**: chọn 1 lần nhiều ảnh (01 → 16+), tự sắp xếp tự nhiên, lưu kèm tập trong IndexedDB offline, hỗ trợ gọi theo tên file (`"08.jpg"`) hoặc số thứ tự (`8`), tự rải đều khi dùng văn bản thường, tích hợp 4 kiểu chuyển cảnh theo cảm xúc (`dissolve`, `whip`, `flash`, `wipe`), 4 hướng máy (`in`, `out`, `left`, `right`), giật khung theo từ nhấn và phủ khí quyển thống nhất. Bổ sung Prompt D cho AI đạo diễn bộ ảnh. | Bản hiện hành |
+| **v6.0** | Xóa 3 cảnh vẽ 2D sơ sài của v5. Nâng cấp **3 Engine WebGL GLSL 3D chạy thẳng trên GPU điện thoại** (`orb3d`, `wave3d`, `circuit`) với bộ lọc bao biên âm thanh **35ms attack / 120ms release**, cảm biến nghiêng Gyroscope, tách riêng **Cảnh (Scene)** và **Cảm xúc (Mood)**. Tích hợp **Đạo diễn JSON (#3)**, **Rive State Machine Runtime (#5)**, **Âm thanh môi trường Web Audio Auto-Ducking + Rung xúc giác Haptics (#4)**, và **Xuất MP4 siêu tốc WebCodecs (`Mediabunny`)** tự lùi về `MediaRecorder` khi offline. | Bản trước |
 | **v5.0** | Thêm khung dọc 9:16 + ngang 16:9 và quay xuất video `MediaRecorder`. | Đã thay bằng v6 |
 | **v4.0** | Thiết kế lại giao diện kính tối 3 màn hình (Đang nghe / Thư viện Chủ đề / Thêm tập), IndexedDB lưu offline, ưu tiên đường 0 đồng (Nạp Audio + Giọng Chrome). | Kế thừa trong v6 |
 | **v2–v3** | Bản PWA đầu tiên hỗ trợ PiP Canvas, nhúng 3 ảnh nền (`bg-rain.jpg`, `bg-ink.jpg`, `bg-cassette.jpg`). | Kế thừa tài nguyên |
@@ -52,6 +49,10 @@ App nhận **văn bản truyện thường** hoặc **1 khối JSON** dán thẳ
   * `ratio`: `"9:16"` (TikTok / Shorts) hoặc `"16:9"` (YouTube / Podcast).
   * `ambient`: `"off"` | `"rain"` (mưa đêm) | `"drone"` (âm trầm linh dị). Tự nhỏ lại khi có tiếng người kể (Auto-Ducking).
   * `scene`:
+    * `"image"` — **Bộ Ảnh Truyện Motion Comic** (dùng nhiều ảnh nạp từ máy, chạy Ken Burns + chuyển cảnh theo ngữ khí + hạt khí quyển thống nhất). Các khóa tùy chọn đi kèm:
+      * `image`: tên tệp (`"08.jpg"`), tên không đuôi (`"08"`), hoặc số thứ tự 1-based (`8`). Nếu bỏ trống, app tự xoay lần lượt qua bộ ảnh.
+      * `pan`: hướng máy quay `"in"` | `"out"` | `"left"` | `"right"`.
+      * `transition`: chuyển cảnh vào ảnh `"dissolve"` (mờ mềm) | `"whip"` (lia ngang nhanh) | `"flash"` (lóe sáng cao trào) | `"wipe"` (quét tia sáng). Nếu bỏ trống, app tự chọn theo `mood`.
     * `"orb3d"` — Khối cầu lỏng 3D Raymarching (WebGL) biến dạng theo sóng giọng & viền sáng Fresnel.
     * `"wave3d"` — Lưới sóng không gian 3D holographic uốn lượn theo tần số âm thanh.
     * `"circuit"` — Bảng vi mạch AI 3D phát xung năng lượng từ lõi chip theo từng từ đọc.
@@ -190,6 +191,51 @@ CẤU TRÚC JSON BẮT BUỘC:
       "haptic": false,
       "riveInput": 40,
       "riveTrigger": ""
+    }
+  ]
+}
+```
+
+
+---
+
+### Prompt D — Đạo Diễn Bộ Ảnh Truyện (Motion Comic — Dùng trực tiếp 16 ảnh hoặc N ảnh)
+Dùng khi bạn đã có sẵn 1 bộ ảnh minh họa đánh số (`01.jpg` → `16.jpg`) và muốn AI chia kịch bản ghép đúng từng ảnh (có thể xen kẽ vài cảnh 3D `orb3d`/`circuit` ở câu dẫn hoặc cao trào):
+
+```text
+Bạn là đạo diễn Motion Comic cho ứng dụng StoryCast v6.1.
+Nhiệm vụ: Từ chương truyện và danh sách ảnh minh họa tôi cung cấp (mặc định 16 ảnh từ "01.jpg" đến "16.jpg"), hãy chia kịch bản và xuất ra DUY NHẤT 1 khối JSON UTF-8 hợp lệ theo schema "storycast.director.v1" (không giải thích, không thêm lời mở đầu).
+
+QUY TẮC ĐẠO DIỄN BỘ ẢNH (v6.1):
+1. Chia nội dung truyện bám sát đúng số lượng và thứ tự ảnh ("01.jpg" đến "16.jpg"). Mỗi ảnh có thể kéo dài 1–2 phân cảnh liên tiếp (mỗi phân cảnh 15–35 từ).
+2. Đặt "scene": "image" kèm "image": "01.jpg" (hoặc số thứ tự 1..16). Cho phép xen kẽ 1–2 cảnh "orb3d" hoặc "circuit" ở đoạn suy luận/quy tắc nếu cần đổi nhịp.
+3. Khóa chuyển động mượt không lặp hướng: luân phiên "pan" giữa "in", "right", "out", "left".
+4. Chọn "transition" khớp ngữ khí:
+   - "dissolve": đoạn kể êm, mở đầu, hồi ức.
+   - "whip": chuyển cảnh hành động nhanh, đổi góc nhìn.
+   - "flash": biến cố bất ngờ, cú hù, tiết lộ sự thật.
+   - "wipe": chuyển sang phân tích, quy tắc hoặc yếu tố kỳ lạ.
+5. Gán "mood" ("calm" | "mystic" | "ominous" | "climax" | "cyber"), chỉnh "cameraZoom" (1.0–1.3), điền đúng 1 cụm 1–3 chữ đắt giá có trong "text" vào "emphasisWord", đặt "haptic": true ở 1–3 điểm cao trào nhất.
+6. Không tự bịa "start"/"end" trừ khi tôi đưa kèm file SRT/LRC thật.
+
+ĐỊNH DẠNG ĐẦU RA BẮT BUỘC:
+{
+  "schema": "storycast.director.v1",
+  "title": "Tên chương truyện",
+  "topic": "Linh dị",
+  "ratio": "9:16",
+  "ambient": "drone",
+  "scenes": [
+    {
+      "text": "Nội dung câu truyện tiếng Việt đầy đủ dấu",
+      "scene": "image",
+      "image": "01.jpg",
+      "pan": "in",
+      "transition": "dissolve",
+      "mood": "mystic",
+      "cameraZoom": 1.05,
+      "emphasisWord": "cụm nhấn",
+      "haptic": false
     }
   ]
 }

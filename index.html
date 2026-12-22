@@ -9,7 +9,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
   <link rel="apple-touch-icon" href="./assets/icon-192.png" />
-  <title>StoryCast v6</title>
+  <title>StoryCast v6.1</title>
   <style>
     :root {
       --bg: #040407;
@@ -377,6 +377,21 @@
     details.adv[open] summary { margin-bottom: 12px; }
     .hint { font-size: 11.5px; color: var(--muted); margin-top: 5px; line-height: 1.4; }
 
+    .img-strip {
+      display: none; gap: 6px; overflow-x: auto; padding: 8px 0 2px; scrollbar-width: none;
+    }
+    .img-strip::-webkit-scrollbar { display: none; }
+    .img-thumb-item {
+      position: relative; flex: 0 0 auto; width: 52px; height: 52px;
+      border-radius: 10px; overflow: hidden; border: 1px solid var(--border-hi);
+      background: #0a0a10;
+    }
+    .img-thumb-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .img-thumb-idx {
+      position: absolute; bottom: 2px; right: 3px;
+      background: rgba(0,0,0,0.78); color: #fff; font-size: 9px; font-weight: 800;
+      padding: 1px 4px; border-radius: 5px;
+    }
     .json-pill {
       display: inline-block; font-size: 10.5px; font-weight: 700;
       padding: 2px 8px; border-radius: 999px; margin-left: 6px;
@@ -415,7 +430,7 @@
         <img src="./assets/icon-192.png" alt="StoryCast" />
         <div>
           <span class="brand-title">StoryCast</span>
-          <span class="brand-sub">3D Shader · Director · v6</span>
+          <span class="brand-sub">Motion Comic · 3D · v6.1</span>
         </div>
       </div>
       <div class="header-actions">
@@ -445,8 +460,11 @@
         </div>
       </div>
 
-      <!-- 7 Scenes: 3 GPU 3D Shaders + Rive (#5) + 3 Custom Ambient Scenes -->
+      <!-- 8 Scenes: Motion Comic Multi-Image + 3 GPU 3D Shaders + Rive + 3 Ambient Scenes -->
       <div class="scroll-strip">
+        <button class="scene-chip" data-scene="image">
+          <span class="dot-thumb" style="background:linear-gradient(135deg,#f59e0b,#ec4899,#1e1b4b);">🖼</span>Ảnh Truyện
+        </button>
         <button class="scene-chip" data-scene="wave3d">
           <span class="dot-thumb" style="background:linear-gradient(135deg,#0284c7,#22d3ee,#020617);">〰</span>Sóng 3D
         </button>
@@ -509,8 +527,8 @@
           <button class="tool-pill" id="btnSpeed">1.0x</button>
           <button class="tool-pill on" id="btnTypoStyle">Kinetic</button>
           <button class="tool-pill on" id="btnHaptic">Rung: Bật</button>
-          <button class="tool-pill" id="btnRiveQuick">Nạp .riv</button>
-          <input type="file" id="riveFileQuick" accept=".riv" style="display:none;" />
+          <button class="tool-pill" id="btnImagesQuick">Bộ ảnh (0)</button>
+          <input type="file" id="imagesFileQuick" accept="image/*" multiple style="display:none;" />
         </div>
 
         <div class="export-progress" id="exportProgress"><div class="export-progress-fill" id="exportProgressFill"></div></div>
@@ -571,6 +589,7 @@
           <div>
             <label class="field-lbl" for="epSceneSelect">Cảnh nền mặc định</label>
             <select id="epSceneSelect">
+              <option value="image">Bộ Ảnh Truyện (Motion Comic)</option>
               <option value="wave3d">Lưới Sóng 3D (GPU)</option>
               <option value="circuit">Vi Mạch AI (GPU)</option>
               <option value="rive">Rive Vector (.riv)</option>
@@ -605,8 +624,20 @@
 
         <div class="row-gap">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <label class="field-lbl" style="margin:0;">Bộ Ảnh Minh Họa (chọn 1 lần nhiều ảnh, VD: 01.jpg → 16.jpg)</label>
+            <button class="ep-mini" id="btnClearImages" style="display:none;">Xóa ảnh</button>
+          </div>
+          <label class="drop-file" id="imagesDropLabel">
+            <span id="imagesDropText">Chọn nhiều ảnh từ máy (tự sắp xếp 01 → 16 & lưu theo tập)</span>
+            <input type="file" id="imagesFileStudio" accept="image/*" multiple />
+          </label>
+          <div class="img-strip" id="imagesPreviewStrip"></div>
+        </div>
+
+        <div class="row-gap">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
             <label class="field-lbl" for="storyText" style="margin:0;">
-              Nội dung truyện HOẶC JSON Đạo Diễn (#3/#5)
+              Nội dung truyện HOẶC JSON Đạo Diễn (Ảnh / 3D)
               <span class="json-pill" id="jsonBadge" style="display:none;">ĐẠO DIỄN JSON ✓</span>
             </label>
             <button class="ep-mini" id="btnClear">Xóa</button>
@@ -794,6 +825,7 @@
 
   // --- Scene & Mood Definitions ---
   const SCENE_META = {
+    image:    { name: 'Ảnh Truyện',  gpu: false, grad: 'linear-gradient(135deg,#f59e0b,#ec4899,#1e1b4b)', sym: '🖼' },
     wave3d:   { name: 'Sóng 3D',     gpu: true,  grad: 'linear-gradient(135deg,#0284c7,#22d3ee,#020617)', sym: '〰' },
     circuit:  { name: 'Vi Mạch AI',  gpu: true,  grad: 'linear-gradient(135deg,#059669,#10b981,#030b0a)', sym: '❖' },
     rive:     { name: 'Rive Vector', gpu: false, grad: 'linear-gradient(135deg,#f43f5e,#fb923c,#1a0610)', sym: '✦' },
@@ -1111,9 +1143,130 @@
     }
   }
 
-  document.getElementById('btnRiveQuick').addEventListener('click', () => document.getElementById('riveFileQuick').click());
-  document.getElementById('riveFileQuick').addEventListener('change', (e) => loadRiveFile(e.target.files[0]));
   document.getElementById('riveFileStudio').addEventListener('change', (e) => loadRiveFile(e.target.files[0]));
+
+  // =========================================================================
+  // 2B. MULTI-IMAGE MOTION COMIC DECK (scene: "image" + JSON image/pan/transition)
+  // =========================================================================
+  let imageDeck = []; // [{ name, stem, blob, url, img }]
+  const imgTrans = {
+    curKey: '',
+    curItem: null,
+    prevItem: null,
+    startedAtMs: 0,
+    mode: 'dissolve',
+    panDir: 'in',
+    prevPanDir: 'in',
+    prevZoom: 1.0,
+    sceneStartMs: 0
+  };
+
+  const btnImagesQuick = document.getElementById('btnImagesQuick');
+  const imagesFileQuick = document.getElementById('imagesFileQuick');
+  const imagesFileStudio = document.getElementById('imagesFileStudio');
+  const imagesDropLabel = document.getElementById('imagesDropLabel');
+  const imagesDropText = document.getElementById('imagesDropText');
+  const imagesPreviewStrip = document.getElementById('imagesPreviewStrip');
+  const btnClearImages = document.getElementById('btnClearImages');
+
+  function clearImageDeck(updateUI = true) {
+    imageDeck.forEach(it => { if (it.url) URL.revokeObjectURL(it.url); });
+    imageDeck = [];
+    imgTrans.curKey = ''; imgTrans.curItem = null; imgTrans.prevItem = null;
+    if (updateUI) renderImageDeckUI();
+  }
+
+  function renderImageDeckUI() {
+    const n = imageDeck.length;
+    btnImagesQuick.textContent = `Bộ ảnh (${n})`;
+    btnImagesQuick.classList.toggle('on', n > 0);
+    btnClearImages.style.display = n > 0 ? 'inline-block' : 'none';
+    imagesDropLabel.classList.toggle('has-file', n > 0);
+    imagesDropText.textContent = n > 0
+      ? `Đã nạp ${n} ảnh (${imageDeck[0].name} → ${imageDeck[n - 1].name}) · Chạm để đổi`
+      : 'Chọn nhiều ảnh từ máy (tự sắp xếp 01 → 16 & lưu theo tập)';
+
+    if (!n) {
+      imagesPreviewStrip.style.display = 'none';
+      imagesPreviewStrip.innerHTML = '';
+      return;
+    }
+    imagesPreviewStrip.style.display = 'flex';
+    imagesPreviewStrip.innerHTML = '';
+    imageDeck.forEach((it, idx) => {
+      const box = document.createElement('div');
+      box.className = 'img-thumb-item';
+      box.title = it.name;
+      const im = document.createElement('img');
+      im.src = it.url; im.alt = it.name;
+      const tag = document.createElement('span');
+      tag.className = 'img-thumb-idx';
+      tag.textContent = String(idx + 1).padStart(2, '0');
+      box.append(im, tag);
+      imagesPreviewStrip.appendChild(box);
+    });
+  }
+
+  async function loadImageFiles(fileLikeList, autoSwitchScene = true) {
+    const arr = Array.from(fileLikeList || []).filter(f => f && (f.blob || (f.type && f.type.startsWith('image/'))));
+    if (!arr.length) return;
+    clearImageDeck(false);
+
+    // Sort naturally so 01.jpg, 2.jpg, ..., 10.jpg, 16.jpg stay in exact story order
+    arr.sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { numeric: true, sensitivity: 'base' }));
+
+    const loaded = await Promise.all(arr.map((entry, idx) => new Promise((resolve) => {
+      const blob = entry.blob || entry;
+      const name = entry.name || `${String(idx + 1).padStart(2, '0')}.jpg`;
+      const stem = name.replace(/\.[^.]+$/, '').toLowerCase();
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => resolve({ name, stem, blob, url, img });
+      img.onerror = () => resolve({ name, stem, blob, url, img: null });
+      img.src = url;
+    })));
+
+    imageDeck = loaded.filter(x => x.img);
+    requestFrame();
+    renderImageDeckUI();
+    if (autoSwitchScene && imageDeck.length > 0) {
+      epSceneSelect.value = 'image';
+      applyScene('image', false);
+      setStatus(`Đã nạp ${imageDeck.length} ảnh minh họa (Motion Comic sẵn sàng).`, 'ok');
+    }
+  }
+
+  function resolveDeckImage(ref, fallbackIdx, ratio) {
+    const len = imageDeck.length;
+    if (!len) return null;
+    if (typeof ref === 'number' && isFinite(ref)) {
+      const i = ((Math.floor(ref) - 1) % len + len) % len;
+      return imageDeck[i];
+    }
+    if (typeof ref === 'string' && ref.trim()) {
+      const q = ref.trim().toLowerCase();
+      const qStem = q.replace(/\.[^.]+$/, '');
+      let found = imageDeck.find(it => it.name.toLowerCase() === q)
+        || imageDeck.find(it => it.stem === qStem)
+        || imageDeck.find(it => it.name.toLowerCase().includes(qStem));
+      if (found) return found;
+      const numMatch = qStem.match(/^\d+$/);
+      if (numMatch) {
+        const n = parseInt(numMatch[0], 10);
+        if (n >= 1) return imageDeck[(n - 1) % len];
+      }
+    }
+    // Auto-distribute across all loaded images if no explicit image ref
+    if (!directorPlan && typeof ratio === 'number') {
+      return imageDeck[Math.min(len - 1, Math.floor(ratio * len))];
+    }
+    return imageDeck[((fallbackIdx || 0) % len + len) % len];
+  }
+
+  btnImagesQuick.addEventListener('click', () => imagesFileQuick.click());
+  imagesFileQuick.addEventListener('change', (e) => { loadImageFiles(e.target.files, true); e.target.value = ''; });
+  imagesFileStudio.addEventListener('change', (e) => { loadImageFiles(e.target.files, true); e.target.value = ''; });
+  btnClearImages.addEventListener('click', () => { clearImageDeck(true); setStatus('Đã xóa bộ ảnh minh họa.'); });
 
   // =========================================================================
   // 3. PROCEDURAL AMBIENT SOUNDSCAPE + AUTO-DUCKING + HAPTICS + GYRO (#4)
@@ -1262,6 +1415,9 @@
           cameraZoom: typeof it.cameraZoom === 'number' ? Math.max(0.75, Math.min(1.5, it.cameraZoom)) : 1.0,
           emphasisWord: String(it.emphasisWord || '').trim(),
           haptic: !!it.haptic,
+          image: (typeof it.image === 'number' || (typeof it.image === 'string' && it.image.trim())) ? it.image : null,
+          pan: ['in','out','left','right'].includes(it.pan) ? it.pan : null,
+          transition: ['dissolve','whip','flash','wipe'].includes(it.transition) ? it.transition : null,
           riveInput: typeof it.riveInput === 'number' ? it.riveInput : null,
           riveTrigger: String(it.riveTrigger || '').trim(),
           weight
@@ -1338,6 +1494,9 @@
             cameraZoom: sc.cameraZoom,
             emphasisWord: sc.emphasisWord,
             haptic: sc.haptic,
+            image: sc.image,
+            pan: sc.pan,
+            transition: sc.transition,
             riveInput: sc.riveInput,
             riveTrigger: sc.riveTrigger
           });
@@ -1370,15 +1529,15 @@
   // Sample Director JSON button so user can test immediately!
   const SAMPLE_DIRECTOR_JSON = JSON.stringify({
     schema: 'storycast.director.v1',
-    title: 'Demo Đạo Diễn 3D — Trạch U',
+    title: 'Demo Motion Comic — Trạch U',
     topic: 'Linh dị',
     ratio: '9:16',
     ambient: 'drone',
     scenes: [
-      { text: 'Cuối con dốc đổ xuống vùng đất trũng tên là Trạch U, làn sương trắng chưa bao giờ tan.', scene: 'rain', mood: 'mystic', cameraZoom: 1.0, emphasisWord: 'Trạch U', haptic: false },
-      { text: 'Bốn bức tường cổ trạch vẫn giữ nguyên những ký tự kỳ dị phát sáng mỗi khi canh ba điểm.', scene: 'wave3d', mood: 'calm', cameraZoom: 1.08, emphasisWord: 'canh ba', haptic: false },
-      { text: 'Đột nhiên luồng tín hiệu lạnh buốt chạy dọc sống lưng, cánh cửa gỗ phía sau tự khép chặt.', scene: 'circuit', mood: 'ominous', cameraZoom: 1.24, emphasisWord: 'khép chặt', haptic: true },
-      { text: 'Đừng quay đầu lại, bởi thứ đang đứng sát vai bạn vốn không có bóng.', scene: 'rain', mood: 'climax', cameraZoom: 1.32, emphasisWord: 'không có bóng', haptic: true }
+      { text: 'Cuối con dốc đổ xuống vùng đất trũng tên là Trạch U, làn sương trắng chưa bao giờ tan.', scene: 'image', image: '01.jpg', pan: 'in', transition: 'dissolve', mood: 'mystic', cameraZoom: 1.05, emphasisWord: 'Trạch U', haptic: false },
+      { text: 'Bốn bức tường cổ trạch vẫn giữ nguyên những ký tự kỳ dị phát sáng mỗi khi canh ba điểm.', scene: 'image', image: '02.jpg', pan: 'right', transition: 'whip', mood: 'ominous', cameraZoom: 1.12, emphasisWord: 'canh ba', haptic: false },
+      { text: 'Đột nhiên luồng tín hiệu lạnh buốt chạy dọc sống lưng, cánh cửa gỗ phía sau tự khép chặt.', scene: 'circuit', mood: 'ominous', cameraZoom: 1.22, emphasisWord: 'khép chặt', haptic: true },
+      { text: 'Đừng quay đầu lại, bởi thứ đang đứng sát vai bạn vốn không có bóng.', scene: 'image', image: '03.jpg', pan: 'in', transition: 'flash', mood: 'climax', cameraZoom: 1.28, emphasisWord: 'không có bóng', haptic: true }
     ]
   }, null, 2);
 
@@ -1613,13 +1772,19 @@
       const meta = SCENE_META[scene];
       const hasBlob = !!ep.blob;
       const isDir = !!(ep.text && ep.text.trim().startsWith('{') && ep.text.includes('storycast.director'));
+      const imgCount = Array.isArray(ep.images) ? ep.images.length : 0;
       const isPlaying = currentEp.id && currentEp.id === ep.id;
 
       const card = document.createElement('div');
       card.className = 'ep-card' + (isPlaying ? ' playing' : '');
 
       let cover;
-      if (meta.img) { cover = document.createElement('img'); cover.className = 'ep-cover'; cover.src = meta.img; cover.alt = ''; }
+      if (imgCount > 0 && ep.images[0].blob) {
+        cover = document.createElement('img'); cover.className = 'ep-cover';
+        const thumbUrl = URL.createObjectURL(ep.images[0].blob);
+        cover.src = thumbUrl; cover.alt = '';
+        cover.onload = () => URL.revokeObjectURL(thumbUrl);
+      } else if (meta.img) { cover = document.createElement('img'); cover.className = 'ep-cover'; cover.src = meta.img; cover.alt = ''; }
       else { cover = document.createElement('div'); cover.className = 'ep-cover'; cover.style.background = meta.grad; cover.textContent = meta.sym || '◉'; }
       cover.addEventListener('click', () => playSavedEpisode(ep));
 
@@ -1632,7 +1797,7 @@
         <div class="ep-badges">
           <span class="badge topic"></span>
           <span class="badge ${hasBlob ? 'audio' : ''}">${hasBlob ? 'Audio' : 'Chrome'}</span>
-          ${isDir ? '<span class="badge dir">JSON 3D</span>' : ''}
+          ${imgCount > 0 ? `<span class="badge dir">${imgCount} ảnh</span>` : (isDir ? '<span class="badge dir">JSON 3D</span>' : '')}
         </div>
         <div class="ep-name"></div>
         <div class="ep-sub">${dateStr} · ${sizeStr}</div>
@@ -1843,6 +2008,9 @@
   }
 
   async function playSavedEpisode(ep) {
+    if (Array.isArray(ep.images) && ep.images.length > 0) {
+      await loadImageFiles(ep.images, false);
+    }
     buildCuesFromInput(ep.text || ep.title || '');
     applyDirectorEpisodeDefaults();
     lastDirectorSceneIdx = -1;
@@ -1888,20 +2056,21 @@
     const topic = epTopicSelect.value || directorPlan?.topic || 'Khác';
     const scene = epSceneSelect.value || currentScene;
 
+    const savedImages = imageDeck.map(it => ({ name: it.name, blob: it.blob }));
     if (createSource === 'audio') {
       if (!pendingAudioFile) return setStatus('Chọn 1 file Audio (.wav / .mp3) trước.', 'err');
-      const ep = { id: Date.now(), title, topic, scene, mode: 'audio', text: raw, blob: pendingAudioFile, createdAt: Date.now() };
+      const ep = { id: Date.now(), title, topic, scene: savedImages.length && !directorPlan ? 'image' : scene, mode: 'audio', text: raw, blob: pendingAudioFile, images: savedImages, createdAt: Date.now() };
       await dbSaveEpisode(ep); await refreshLibrary();
       pendingAudioFile = null; audioFileInput.value = '';
       audioDropLabel.classList.remove('has-file'); audioDropText.textContent = 'Chọn file Audio để lưu vào Thư viện';
       if (autoPlay) await playSavedEpisode(ep);
-      else { setStatus(`Đã lưu "${title}" vào mục ${topic}.`, 'ok'); switchView('library'); }
+      else { setStatus(`Đã lưu "${title}" (${savedImages.length} ảnh) vào mục ${topic}.`, 'ok'); switchView('library'); }
     } else {
       if (!raw) return setStatus('Dán truyện hoặc JSON Đạo Diễn trước.', 'err');
-      const ep = { id: Date.now(), title, topic, scene, mode: 'chrome', text: raw, blob: null, createdAt: Date.now() };
+      const ep = { id: Date.now(), title, topic, scene: savedImages.length && !directorPlan ? 'image' : scene, mode: 'chrome', text: raw, blob: null, images: savedImages, createdAt: Date.now() };
       await dbSaveEpisode(ep); await refreshLibrary();
       if (autoPlay) await playSavedEpisode(ep);
-      else { setStatus(`Đã lưu "${title}" vào mục ${topic}.`, 'ok'); switchView('library'); }
+      else { setStatus(`Đã lưu "${title}" (${savedImages.length} ảnh) vào mục ${topic}.`, 'ok'); switchView('library'); }
     }
   }
   btnSaveAndPlay.addEventListener('click', () => handleStudioSubmit(true));
@@ -1916,7 +2085,7 @@
       title: currentEp.title || directorPlan?.title || 'Tập chưa đặt tên',
       topic: currentEp.topic || epTopicSelect.value || 'Khác',
       scene: currentScene, mode: currentEp.blob ? 'audio' : 'chrome',
-      text: raw, blob: currentEp.blob || null, createdAt: Date.now()
+      text: raw, blob: currentEp.blob || null, images: imageDeck.map(it => ({ name: it.name, blob: it.blob })), createdAt: Date.now()
     };
     await dbSaveEpisode(ep); currentEp = { ...ep, saved: true };
     await refreshLibrary(); updatePlayerHeaderUI();
@@ -2239,9 +2408,122 @@
   }
   reinitAmbientParticles();
 
-  function drawCover(media, mw, mh, zoom = 1.0) {
+  function drawCover(media, mw, mh, zoom = 1.0, ox = 0, oy = 0) {
     const sc = Math.max(W / mw, H / mh) * zoom;
-    ctx.drawImage(media, (W - mw * sc) / 2, (H - mh * sc) / 2, mw * sc, mh * sc);
+    const dw = mw * sc, dh = mh * sc;
+    ctx.drawImage(media, (W - dw) / 2 + ox, (H - dh) / 2 + oy, dw, dh);
+  }
+
+  function drawKenBurnsImage(img, panDir, elapsedSec, baseZoom, punch, shakeX, shakeY, extraOx = 0) {
+    if (!img || !img.naturalWidth) return;
+    const p = Math.min(1, elapsedSec / 7.5);
+    let z = baseZoom * 1.08 + punch;
+    let ox = gyroX * -14 + shakeX + extraOx;
+    let oy = gyroY * -10 + shakeY;
+    const travel = Math.min(W, H) * 0.06;
+
+    if (panDir === 'in')         { z += p * 0.11; }
+    else if (panDir === 'out')   { z += (1 - p) * 0.11; }
+    else if (panDir === 'left')  { z += 0.05; ox += (0.5 - p) * travel * 1.8; }
+    else if (panDir === 'right') { z += 0.05; ox += (p - 0.5) * travel * 1.8; }
+    drawCover(img, img.naturalWidth, img.naturalHeight, z, ox, oy);
+  }
+
+  function renderMotionComicImage(cue, ratio, nowMs, timeSec, react, pal) {
+    const target = resolveDeckImage(cue ? cue.image : null, cue ? cue.sceneIdx : 0, ratio);
+    if (!target || !target.img) {
+      // Clean prompt canvas when no images are loaded yet
+      ctx.fillStyle = '#07070d'; ctx.fillRect(0, 0, W, H);
+      const cx = W / 2, cy = H * 0.38;
+      ctx.strokeStyle = pal.accent; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.roundRect(cx - 54, cy - 38, 108, 76, 14); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.font = '700 20px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Bấm "Bộ ảnh (0)" để chọn 16 ảnh minh họa', cx, cy + 78);
+      ctx.textAlign = 'left';
+      return;
+    }
+
+    const key = target.name;
+    if (key !== imgTrans.curKey) {
+      imgTrans.prevItem = imgTrans.curItem;
+      imgTrans.prevPanDir = imgTrans.panDir;
+      imgTrans.prevZoom = currentZoom;
+      imgTrans.curItem = target;
+      imgTrans.curKey = key;
+      imgTrans.startedAtMs = nowMs;
+      imgTrans.sceneStartMs = nowMs;
+
+      const panCycle = ['in', 'right', 'out', 'left'];
+      imgTrans.panDir = (cue && cue.pan) ? cue.pan : panCycle[(cue?.sceneIdx || 0) % 4];
+      const autoMode = currentMood === 'climax' ? 'flash'
+        : currentMood === 'ominous' ? 'whip'
+        : currentMood === 'cyber' ? 'wipe'
+        : 'dissolve';
+      imgTrans.mode = (cue && cue.transition) ? cue.transition : autoMode;
+    }
+
+    const transDur = 440;
+    const tp = Math.min(1, Math.max(0, (nowMs - imgTrans.startedAtMs) / transDur));
+    const ease = 1 - Math.pow(1 - tp, 3);
+    const elapsedSec = Math.max(0, (nowMs - imgTrans.sceneStartMs) / 1000);
+
+    // Subtle audio/beat punch-in & micro-shake on climax/ominous word hits
+    const punch = wordPulse * 0.028 + react * 0.015;
+    const doShake = (currentMood === 'climax' || (cue && cue.haptic)) && wordPulse > 0.35;
+    const shakeX = doShake ? Math.sin(timeSec * 52) * wordPulse * 5 : 0;
+    const shakeY = doShake ? Math.cos(timeSec * 46) * wordPulse * 4 : 0;
+
+    if (tp < 1 && imgTrans.prevItem && imgTrans.prevItem.img) {
+      if (imgTrans.mode === 'whip') {
+        drawKenBurnsImage(imgTrans.prevItem.img, imgTrans.prevPanDir, 2.5, imgTrans.prevZoom, 0, 0, 0, -ease * W);
+        drawKenBurnsImage(imgTrans.curItem.img, imgTrans.panDir, elapsedSec, currentZoom, punch, shakeX, shakeY, (1 - ease) * W);
+        // Subtle whip-blur streak
+        ctx.fillStyle = `rgba(255,255,255,${(1 - Math.abs(tp - 0.5) * 2) * 0.14})`;
+        ctx.fillRect(0, 0, W, H);
+      } else if (imgTrans.mode === 'wipe') {
+        drawKenBurnsImage(imgTrans.prevItem.img, imgTrans.prevPanDir, 2.5, imgTrans.prevZoom, 0, 0, 0);
+        const cutX = W * ease;
+        ctx.save();
+        ctx.beginPath(); ctx.rect(0, 0, cutX, H); ctx.clip();
+        drawKenBurnsImage(imgTrans.curItem.img, imgTrans.panDir, elapsedSec, currentZoom, punch, shakeX, shakeY);
+        ctx.restore();
+        ctx.fillStyle = pal.accent;
+        ctx.fillRect(cutX - 2, 0, 4, H);
+      } else if (imgTrans.mode === 'flash') {
+        const activeImg = tp < 0.35 ? imgTrans.prevItem.img : imgTrans.curItem.img;
+        drawKenBurnsImage(activeImg, imgTrans.panDir, elapsedSec, currentZoom, punch, shakeX, shakeY);
+        const flashA = tp < 0.35 ? (tp / 0.35) * 0.82 : (1 - (tp - 0.35) / 0.65) * 0.82;
+        ctx.fillStyle = `rgba(255, 240, 215, ${Math.max(0, flashA)})`;
+        ctx.fillRect(0, 0, W, H);
+      } else {
+        // Focus dissolve
+        drawKenBurnsImage(imgTrans.prevItem.img, imgTrans.prevPanDir, 2.5, imgTrans.prevZoom, 0, 0, 0);
+        ctx.save();
+        ctx.globalAlpha = ease;
+        drawKenBurnsImage(imgTrans.curItem.img, imgTrans.panDir, elapsedSec, currentZoom, punch, shakeX, shakeY);
+        ctx.restore();
+      }
+    } else {
+      drawKenBurnsImage(imgTrans.curItem.img, imgTrans.panDir, elapsedSec, currentZoom, punch, shakeX, shakeY);
+    }
+
+    // Unified atmospheric grade + mood particles so all 16 stills feel like one living movie
+    const tint = ctx.createRadialGradient(W * 0.5, H * 0.35, Math.min(W, H) * 0.15, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
+    tint.addColorStop(0, 'rgba(0,0,0,0)');
+    tint.addColorStop(1, 'rgba(4,4,10,0.52)');
+    ctx.fillStyle = tint; ctx.fillRect(0, 0, W, H);
+
+    // Subtle floating embers / dust tinted by current mood
+    for (const p of dustMotes) {
+      p.x += p.vx + Math.sin(timeSec + p.ph) * 0.18;
+      p.y += p.vy * (1 + react * 1.3);
+      if (p.y < -8) { p.y = H + 8; p.x = Math.random() * W; }
+      if (p.x > W + 8) p.x = -8;
+      ctx.fillStyle = pal.accent;
+      ctx.globalAlpha = (0.18 + 0.32 * Math.abs(Math.sin(timeSec * 2 + p.ph))) * (0.7 + wordPulse * 0.4);
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
 
   function resolveCueAt(ratio, nowMs) {
@@ -2415,6 +2697,8 @@
       drawCover(bgVideo, bgVideo.videoWidth, bgVideo.videoHeight, currentZoom);
     } else if (customBgType === 'image' && customBgImage) {
       drawCover(customBgImage, customBgImage.width, customBgImage.height, currentZoom * (1.03 + 0.02 * Math.sin(timeSec * 0.4)));
+    } else if (currentScene === 'image') {
+      renderMotionComicImage(cue, ratio, nowMs, timeSec, react, pal);
     } else if (SCENE_META[currentScene]?.gpu) {
       if (renderWebGLShader(currentScene, timeSec, energy, bass, wordPulse, gyroX, gyroY, currentZoom, currentMood)) ctx.drawImage(glCanvas, 0, 0, W, H);
     } else if (currentScene === 'rive') {
