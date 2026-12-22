@@ -10,6 +10,11 @@
 
 ---
 
+## 6.1 · Giảm tải khi nghe trên điện thoại
+
+- Thay Cầu 3D bằng Mưa Đêm, kể cả khi mở tập hoặc JSON cũ dùng orb3d. Mẫu JSON chỉ nạp khi bấm nút.
+- Trình phát dừng vẽ khi đứng yên. Chỉ khởi tạo WebGL khi chọn cảnh GPU; lớp shader dùng một phần tư số pixel. Giải phóng file nền riêng khi thay cảnh.
+
 ## 1. Bản đồ kiến trúc & Lịch sử phiên bản
 
 | Phiên bản | Thay đổi chính | Trạng thái |

@@ -436,7 +436,7 @@
         <div class="stage-frame" id="stageFrame">
           <canvas id="stage" width="960" height="540"></canvas>
           <div class="stage-overlay-top">
-            <span class="stage-tag" id="stageBadge">Khối Cầu 3D · 16:9</span>
+            <span class="stage-tag" id="stageBadge">Mưa Đêm · 16:9</span>
             <div class="stage-corner-btns">
               <button class="stage-mini-btn" id="btnRatio">9:16 Dọc</button>
               <button class="stage-mini-btn" id="btnPip">PiP</button>
@@ -447,9 +447,6 @@
 
       <!-- 7 Scenes: 3 GPU 3D Shaders + Rive (#5) + 3 Custom Ambient Scenes -->
       <div class="scroll-strip">
-        <button class="scene-chip active" data-scene="orb3d">
-          <span class="dot-thumb" style="background:radial-gradient(circle at 35% 35%,#e879f9,#7c3aed 55%,#090514);">◎</span>Cầu 3D
-        </button>
         <button class="scene-chip" data-scene="wave3d">
           <span class="dot-thumb" style="background:linear-gradient(135deg,#0284c7,#22d3ee,#020617);">〰</span>Sóng 3D
         </button>
@@ -459,7 +456,7 @@
         <button class="scene-chip" data-scene="rive">
           <span class="dot-thumb" style="background:linear-gradient(135deg,#f43f5e,#fb923c,#1a0610);">✦</span>Rive (.riv)
         </button>
-        <button class="scene-chip" data-scene="rain">
+        <button class="scene-chip active" data-scene="rain">
           <img class="thumb" src="./assets/bg-rain.jpg" alt="" />Mưa Đêm
         </button>
         <button class="scene-chip" data-scene="ink">
@@ -574,11 +571,10 @@
           <div>
             <label class="field-lbl" for="epSceneSelect">Cảnh nền mặc định</label>
             <select id="epSceneSelect">
-              <option value="orb3d">Khối Cầu Lỏng 3D (GPU)</option>
               <option value="wave3d">Lưới Sóng 3D (GPU)</option>
               <option value="circuit">Vi Mạch AI (GPU)</option>
               <option value="rive">Rive Vector (.riv)</option>
-              <option value="rain">Mưa Đêm</option>
+              <option value="rain" selected>Mưa Đêm</option>
               <option value="ink">Thủy Mặc</option>
               <option value="cassette">Cassette</option>
             </select>
@@ -703,8 +699,8 @@
   </nav>
 
   <!-- Hidden Media & Offscreen GPU/Rive Canvases -->
-  <canvas id="glStage" width="960" height="540" class="hidden-media"></canvas>
-  <canvas id="riveStage" width="960" height="540" class="hidden-media"></canvas>
+  <canvas id="glStage" width="1" height="1" class="hidden-media"></canvas>
+  <canvas id="riveStage" width="1" height="1" class="hidden-media"></canvas>
   <audio id="audioPlayer" crossorigin="anonymous" playsinline></audio>
   <video id="bgVideo" class="hidden-media" loop muted playsinline></video>
   <video id="pipVideo" class="hidden-media" muted playsinline></video>
@@ -798,7 +794,6 @@
 
   // --- Scene & Mood Definitions ---
   const SCENE_META = {
-    orb3d:    { name: 'Khối Cầu 3D', gpu: true,  grad: 'radial-gradient(circle at 35% 35%,#e879f9,#7c3aed 55%,#090514)', sym: '◎' },
     wave3d:   { name: 'Sóng 3D',     gpu: true,  grad: 'linear-gradient(135deg,#0284c7,#22d3ee,#020617)', sym: '〰' },
     circuit:  { name: 'Vi Mạch AI',  gpu: true,  grad: 'linear-gradient(135deg,#059669,#10b981,#030b0a)', sym: '❖' },
     rive:     { name: 'Rive Vector', gpu: false, grad: 'linear-gradient(135deg,#f43f5e,#fb923c,#1a0610)', sym: '✦' },
@@ -817,15 +812,15 @@
 
   const builtInImages = {};
   ['rain', 'ink', 'cassette'].forEach(k => {
-    const im = new Image(); im.src = SCENE_META[k].img; builtInImages[k] = im;
+    builtInImages[k] = document.querySelector('[data-scene="' + k + '"] img');
   });
 
   // =========================================================================
   // 1. WEBGL GLSL 3D SHADER ENGINE (Orb 3D + Wavefield 3D + AI Neural Circuit)
   // =========================================================================
-  const gl = glCanvas.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: true });
+  let gl = null;
   const glPrograms = {};
-  let glReady = false;
+  let triedGL = false;
 
   const VERT_SRC = `
     attribute vec2 a_pos;
@@ -836,125 +831,6 @@
     }
   `;
 
-  // SHADER 1: VOLUMETRIC LIQUID 3D AI ORB (Raymarched Noise Sphere + Fresnel + Shockwave)
-  const FRAG_ORB3D = `
-    precision highp float;
-    uniform vec2 u_res;
-    uniform float u_time;
-    uniform float u_energy;
-    uniform float u_bass;
-    uniform float u_pulse;
-    uniform vec2 u_tilt;
-    uniform float u_zoom;
-    uniform vec3 u_c1;
-    uniform vec3 u_c2;
-    uniform vec3 u_c3;
-
-    float hash(vec3 p) {
-      p = fract(p * 0.3183099 + 0.1);
-      p *= 17.0;
-      return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-    }
-    float noise3(vec3 x) {
-      vec3 i = floor(x);
-      vec3 f = fract(x);
-      f = f * f * (3.0 - 2.0 * f);
-      return mix(
-        mix(mix(hash(i + vec3(0,0,0)), hash(i + vec3(1,0,0)), f.x),
-            mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
-        mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
-            mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y),
-        f.z
-      );
-    }
-    float fbm(vec3 p) {
-      float v = 0.0;
-      float a = 0.52;
-      for (int i = 0; i < 4; i++) {
-        v += a * noise3(p);
-        p = p * 2.03 + vec3(0.4, -0.3, 0.2);
-        a *= 0.5;
-      }
-      return v;
-    }
-    mat2 rot(float a) {
-      float c = cos(a), s = sin(a);
-      return mat2(c, -s, s, c);
-    }
-    float mapOrb(vec3 p) {
-      p.xz *= rot(u_time * 0.32 + u_tilt.x * 0.65);
-      p.yz *= rot(u_time * 0.18 + u_tilt.y * 0.55);
-      float disp = fbm(p * 2.1 + vec3(u_time * 0.45, -u_time * 0.35, u_time * 0.25));
-      float r = 0.72 + u_energy * 0.18 + u_bass * 0.08 + (disp - 0.45) * (0.20 + u_energy * 0.36);
-      return length(p) - r;
-    }
-    vec3 calcNormal(vec3 p) {
-      vec2 e = vec2(0.012, 0.0);
-      return normalize(vec3(
-        mapOrb(p + e.xyy) - mapOrb(p - e.xyy),
-        mapOrb(p + e.yxy) - mapOrb(p - e.yxy),
-        mapOrb(p + e.yyx) - mapOrb(p - e.yyx)
-      ));
-    }
-    void main() {
-      vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / min(u_res.x, u_res.y);
-      // Shift orb slightly upward to leave crisp breathing room for captions below
-      uv.y -= (u_res.y > u_res.x) ? 0.11 : 0.09;
-      uv /= max(0.7, u_zoom);
-
-      // Deep ambient obsidian backdrop
-      float rad = length(uv);
-      vec3 col = mix(u_c3 * 1.35, vec3(0.012, 0.012, 0.022), smoothstep(0.0, 1.05, rad));
-
-      // Volumetric outer aura + pulse shockwave ring
-      float halo = exp(-rad * (3.1 - u_energy * 0.9)) * (0.48 + u_energy * 0.75);
-      col += mix(u_c1, u_c2, 0.5 + 0.5 * sin(u_time + rad * 3.0)) * halo;
-
-      float ringR = 0.36 + (1.0 - u_pulse) * 0.32;
-      float ring = exp(-abs(rad - ringR) * 28.0) * u_pulse * 0.55;
-      col += u_c1 * ring;
-
-      // Raymarch 3D liquid orb
-      vec3 ro = vec3(0.0, 0.0, 2.55);
-      vec3 rd = normalize(vec3(uv, -1.65));
-      float t = 0.0;
-      bool hit = false;
-      for (int i = 0; i < 36; i++) {
-        vec3 p = ro + rd * t;
-        float d = mapOrb(p);
-        if (d < 0.004) { hit = true; break; }
-        if (t > 4.2) break;
-        t += d * 0.78;
-      }
-
-      if (hit) {
-        vec3 p = ro + rd * t;
-        vec3 n = calcNormal(p);
-        float fresnel = pow(1.0 - max(dot(n, -rd), 0.0), 2.5);
-        vec3 l1 = normalize(vec3(0.7, 0.8, 0.9));
-        vec3 l2 = normalize(vec3(-0.8, -0.4, 0.5));
-        float diff1 = max(dot(n, l1), 0.0);
-        float diff2 = max(dot(n, l2), 0.0);
-        float spec = pow(max(dot(reflect(-l1, n), -rd), 0.0), 28.0);
-        float swirl = fbm(p * 3.4 - vec3(0.0, u_time * 0.65, 0.0));
-
-        vec3 core = mix(u_c3 * 0.6, u_c2, swirl);
-        core = mix(core, u_c1, diff1 * 0.75 + u_energy * 0.45);
-        core += u_c2 * diff2 * 0.35;
-        core += mix(u_c1, vec3(1.0), 0.55) * fresnel * (1.25 + u_energy * 0.9 + u_pulse * 0.5);
-        core += vec3(1.0) * spec * (0.65 + u_energy * 0.5);
-        col = core;
-      }
-
-      // Subtle cinematic vignette
-      vec2 vuv = gl_FragCoord.xy / u_res;
-      col *= smoothstep(0.0, 0.35, vuv.y) * 0.45 + 0.55;
-      col = pow(max(col, 0.0), vec3(0.92));
-      gl_FragColor = vec4(col, 1.0);
-    }
-  `;
-
-  // SHADER 2: 3D HOLOGRAPHIC AUDIO WAVEFIELD (Perspective Glowing 3D Ribbons)
   const FRAG_WAVE3D = `
     precision highp float;
     uniform vec2 u_res;
@@ -1111,13 +987,15 @@
   function createProgram(fragSrc) {
     const vs = compileShader(gl.VERTEX_SHADER, VERT_SRC);
     const fs = compileShader(gl.FRAGMENT_SHADER, fragSrc);
-    if (!vs || !fs) return null;
+    if (!vs || !fs) { if (vs) gl.deleteShader(vs); if (fs) gl.deleteShader(fs); return null; }
     const prog = gl.createProgram();
     gl.attachShader(prog, vs);
     gl.attachShader(prog, fs);
     gl.linkProgram(prog);
+    gl.deleteShader(vs); gl.deleteShader(fs);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
       console.error('Link error:', gl.getProgramInfoLog(prog));
+      gl.deleteProgram(prog);
       return null;
     }
     const locs = {};
@@ -1127,28 +1005,31 @@
     return { prog, locs, aPos: gl.getAttribLocation(prog, 'a_pos') };
   }
 
-  if (gl) {
+  function initGL() {
+    triedGL = true;
+    gl = glCanvas.getContext("webgl", {alpha:false, antialias:false, depth:false, preserveDrawingBuffer:false});
+    if (!gl) return;
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
-    glPrograms.orb3d = createProgram(FRAG_ORB3D);
-    glPrograms.wave3d = createProgram(FRAG_WAVE3D);
-    glPrograms.circuit = createProgram(FRAG_CIRCUIT);
-    glReady = !!(glPrograms.orb3d && glPrograms.wave3d && glPrograms.circuit);
   }
 
   function renderWebGLShader(sceneKey, timeSec, energy, bass, pulse, tiltX, tiltY, zoom, moodKey) {
-    if (!glReady || !glPrograms[sceneKey]) return false;
-    if (glCanvas.width !== W || glCanvas.height !== H) {
-      glCanvas.width = W; glCanvas.height = H;
+    if (!triedGL) initGL();
+    if (!gl) return false;
+    if (!(sceneKey in glPrograms)) glPrograms[sceneKey] = createProgram(sceneKey === "wave3d" ? FRAG_WAVE3D : FRAG_CIRCUIT);
+    if (!glPrograms[sceneKey]) return false;
+    const w = Math.ceil(W/2), h = Math.ceil(H/2);
+    if (glCanvas.width !== w || glCanvas.height !== h) {
+      glCanvas.width = w; glCanvas.height = h;
     }
     const p = glPrograms[sceneKey];
     const pal = MOOD_PALETTES[moodKey] || MOOD_PALETTES.mystic;
-    gl.viewport(0, 0, W, H);
+    gl.viewport(0, 0, w, h);
     gl.useProgram(p.prog);
     gl.enableVertexAttribArray(p.aPos);
     gl.vertexAttribPointer(p.aPos, 2, gl.FLOAT, false, 0, 0);
-    gl.uniform2f(p.locs.u_res, W, H);
+    gl.uniform2f(p.locs.u_res, w, h);
     gl.uniform1f(p.locs.u_time, timeSec);
     gl.uniform1f(p.locs.u_energy, energy);
     gl.uniform1f(p.locs.u_bass, bass);
@@ -1376,7 +1257,7 @@
           text,
           start: typeof it.start === 'number' ? it.start : null,
           end: typeof it.end === 'number' ? it.end : null,
-          scene: SCENE_META[it.scene] ? it.scene : null,
+          scene: it.scene === 'orb3d' ? 'rain' : SCENE_META[it.scene] ? it.scene : null,
           mood: MOOD_PALETTES[it.mood] ? it.mood : null,
           cameraZoom: typeof it.cameraZoom === 'number' ? Math.max(0.75, Math.min(1.5, it.cameraZoom)) : 1.0,
           emphasisWord: String(it.emphasisWord || '').trim(),
@@ -1494,10 +1375,10 @@
     ratio: '9:16',
     ambient: 'drone',
     scenes: [
-      { text: 'Cuối con dốc đổ xuống vùng đất trũng tên là Trạch U, làn sương trắng chưa bao giờ tan.', scene: 'orb3d', mood: 'mystic', cameraZoom: 1.0, emphasisWord: 'Trạch U', haptic: false },
+      { text: 'Cuối con dốc đổ xuống vùng đất trũng tên là Trạch U, làn sương trắng chưa bao giờ tan.', scene: 'rain', mood: 'mystic', cameraZoom: 1.0, emphasisWord: 'Trạch U', haptic: false },
       { text: 'Bốn bức tường cổ trạch vẫn giữ nguyên những ký tự kỳ dị phát sáng mỗi khi canh ba điểm.', scene: 'wave3d', mood: 'calm', cameraZoom: 1.08, emphasisWord: 'canh ba', haptic: false },
       { text: 'Đột nhiên luồng tín hiệu lạnh buốt chạy dọc sống lưng, cánh cửa gỗ phía sau tự khép chặt.', scene: 'circuit', mood: 'ominous', cameraZoom: 1.24, emphasisWord: 'khép chặt', haptic: true },
-      { text: 'Đừng quay đầu lại, bởi thứ đang đứng sát vai bạn vốn không có bóng.', scene: 'orb3d', mood: 'climax', cameraZoom: 1.32, emphasisWord: 'không có bóng', haptic: true }
+      { text: 'Đừng quay đầu lại, bởi thứ đang đứng sát vai bạn vốn không có bóng.', scene: 'rain', mood: 'climax', cameraZoom: 1.32, emphasisWord: 'không có bóng', haptic: true }
     ]
   }, null, 2);
 
@@ -1505,7 +1386,7 @@
     storyTextEl.value = SAMPLE_DIRECTOR_JSON;
     epTitleInput.value = 'Demo Đạo Diễn 3D — Trạch U';
     buildCuesFromInput(SAMPLE_DIRECTOR_JSON);
-    setStatus('Đã nạp Kịch bản Đạo Diễn mẫu (tự chuyển Cầu 3D -> Sóng 3D -> Vi Mạch AI). Bấm Lưu & Nghe Ngay!', 'ok');
+    setStatus('Đã nạp Kịch bản Đạo Diễn mẫu (tự chuyển Mưa Đêm -> Sóng 3D -> Vi Mạch AI). Bấm Lưu & Nghe Ngay!', 'ok');
   });
 
   // =========================================================================
@@ -1518,8 +1399,8 @@
   let activeTopicFilter = 'Tất cả';
   const saveTopics = () => localStorage.setItem('sc_topics', JSON.stringify(topics));
 
-  let currentScene = localStorage.getItem('sc_scene_v6') || 'orb3d';
-  if (!SCENE_META[currentScene]) currentScene = 'orb3d';
+  let currentScene = localStorage.getItem('sc_scene_v6') || 'rain';
+  if (!SCENE_META[currentScene]) currentScene = 'rain';
   let currentMood = localStorage.getItem('sc_mood_v6') || 'mystic';
   if (!MOOD_PALETTES[currentMood]) currentMood = 'mystic';
   let currentZoom = 1.0, targetZoom = 1.0;
@@ -1528,7 +1409,13 @@
   let typoIdx = parseInt(localStorage.getItem('sc_typo_idx') || '0', 10) % typoStyles.length;
   let createSource = 'audio';
   let pendingAudioFile = null;
-  let customBgType = 'none', customBgImage = null;
+  let customBgType = 'none', customBgImage = null, customBgUrl = null;
+  function releaseBackground() {
+    if (!customBgUrl) return;
+    if (bgVideo.hasAttribute('src')) { bgVideo.pause(); bgVideo.removeAttribute('src'); bgVideo.load(); }
+    URL.revokeObjectURL(customBgUrl);
+    customBgUrl = null; customBgImage = null; customBgType = 'none';
+  }
 
   let currentAudioUrl = null;
   let audioCtx = null, analyser = null, freqData = null, recAudioDest = null;
@@ -1560,7 +1447,7 @@
   apiKeyEl.value = localStorage.getItem('sc_api_key') || '';
   modelIdEl.value = localStorage.getItem('sc_model') || 'gemini-2.5-flash-preview-tts';
   voiceNameEl.value = localStorage.getItem('sc_voice') || 'Fenrir';
-  storyTextEl.value = localStorage.getItem('sc_draft_v6') || SAMPLE_DIRECTOR_JSON;
+  storyTextEl.value = localStorage.getItem('sc_draft_v6') || '';
 
   function setStatus(msg, type = '') {
     statusText.textContent = msg;
@@ -1598,6 +1485,7 @@
   function applyScene(key, savePref = true) {
     if (!SCENE_META[key]) return;
     currentScene = key;
+    releaseBackground();
     customBgType = 'none';
     if (savePref) localStorage.setItem('sc_scene_v6', key);
     document.querySelectorAll('.scene-chip').forEach(c => c.classList.toggle('active', c.dataset.scene === key));
@@ -1622,8 +1510,7 @@
     canvas.width = isVertical ? 540 : 960;
     canvas.height = isVertical ? 960 : 540;
     W = canvas.width; H = canvas.height;
-    glCanvas.width = W; glCanvas.height = H;
-    riveCanvas.width = W; riveCanvas.height = H;
+    if (riveState.instance) { riveCanvas.width = W; riveCanvas.height = H; }
     if (riveState.instance) { try { riveState.instance.resizeDrawingSurfaceToCanvas(); } catch {} }
     stageFrame.classList.toggle('vertical', isVertical);
     btnRatio.textContent = isVertical ? '16:9 Ngang' : '9:16 Dọc';
@@ -1722,7 +1609,7 @@
     epListEl.innerHTML = '';
     list.forEach(ep => {
       const topic = ep.topic || 'Khác';
-      const scene = SCENE_META[ep.scene] ? ep.scene : 'orb3d';
+      const scene = SCENE_META[ep.scene] ? ep.scene : 'rain';
       const meta = SCENE_META[scene];
       const hasBlob = !!ep.blob;
       const isDir = !!(ep.text && ep.text.trim().startsWith('{') && ep.text.includes('storycast.director'));
@@ -1828,9 +1715,12 @@
 
   document.getElementById('bgFileStudio').addEventListener('change', (e) => {
     const f = e.target.files[0]; if (!f) return;
-    const url = URL.createObjectURL(f);
+    if (!f.type.startsWith('video/') && !f.type.startsWith('image/')) return;
+    releaseBackground();
+    const url = customBgUrl = URL.createObjectURL(f);
+    e.target.value = '';
     if (f.type.startsWith('video/')) { bgVideo.src = url; bgVideo.play().catch(() => {}); customBgType = 'video'; customBgImage = null; updateBadge(); }
-    else if (f.type.startsWith('image/')) { const im = new Image(); im.onload = () => { customBgImage = im; customBgType = 'image'; bgVideo.pause(); updateBadge(); }; im.src = url; }
+    else if (f.type.startsWith('image/')) { const im = new Image(); im.onload = () => { if (customBgUrl !== url) return; customBgImage = im; customBgType = 'image'; bgVideo.pause(); updateBadge(); requestFrame(); }; im.src = url; }
     setStatus(`Đã nạp nền riêng: ${f.name}`, 'ok');
   });
 
@@ -1902,7 +1792,7 @@
 
     const speakableText = directorPlan ? directorPlan.fullText : (ep.text || '').trim();
     if (!speakableText) return setStatus('Chưa có nội dung chữ để đọc.', 'err');
-    if (!directorPlan && ep.scene && SCENE_META[ep.scene]) applyScene(ep.scene, false);
+    if (!directorPlan && ep.scene) applyScene(SCENE_META[ep.scene] ? ep.scene : 'rain', false);
 
     const chunks = splitSentences(speakableText, 190);
     speech.queue = chunks; speech.idx = 0;
@@ -1920,6 +1810,7 @@
     const voiceObj = voices.find(v => v.name === chosen) || voices.find(v => /vi[-_]?VN/i.test(v.lang)) || voices.find(v => /^vi/i.test(v.lang));
 
     function speakNext() {
+      requestFrame();
       if (!speech.active || speech.idx >= speech.queue.length) {
         const done = speech.active; speech.active = false; btnPlay.textContent = '▶';
         if (done) {
@@ -1961,7 +1852,7 @@
       if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
       currentAudioUrl = URL.createObjectURL(ep.blob);
       audioEl.src = currentAudioUrl; audioEl.playbackRate = speeds[speedIdx]; audioEl.load();
-      if (!directorPlan && ep.scene && SCENE_META[ep.scene]) applyScene(ep.scene, false);
+      if (!directorPlan && ep.scene) applyScene(SCENE_META[ep.scene] ? ep.scene : 'rain', false);
       currentEp = { ...ep, mode: 'audio', saved: true };
       updatePlayerHeaderUI(); renderEpisodeList(); switchView('player');
       initAudioGraph();
@@ -2084,6 +1975,12 @@
       setStatus('Đã bật cửa sổ nổi PiP.', 'ok');
     } catch (err) { setStatus('Lỗi PiP: ' + err.message, 'err'); }
   }
+  pipVideo.addEventListener('leavepictureinpicture', () => {
+    const stream = pipVideo.srcObject;
+    pipVideo.srcObject = null; pipStreamReady = false;
+    if (stream) stream.getTracks().forEach(track => track.stop());
+    requestFrame();
+  });
   document.getElementById('btnPip').addEventListener('click', togglePiP);
   document.getElementById('btnPipTop').addEventListener('click', togglePiP);
   pipVideo.addEventListener('pause', () => { if (document.pictureInPictureElement && !audioEl.paused) audioEl.pause(); });
@@ -2321,7 +2218,7 @@
         pcmParts.push(bytes);
       }
       const wav = buildWavBlob(pcmParts, sr);
-      const ep = { id: Date.now(), title: epTitleInput.value.trim() || directorPlan?.title || 'Gemini Podcast', topic: epTopicSelect.value || 'Linh dị', scene: epSceneSelect.value || 'orb3d', mode: 'audio', text: raw, blob: wav, createdAt: Date.now() };
+      const ep = { id: Date.now(), title: epTitleInput.value.trim() || directorPlan?.title || 'Gemini Podcast', topic: epTopicSelect.value || 'Linh dị', scene: epSceneSelect.value || 'rain', mode: 'audio', text: raw, blob: wav, createdAt: Date.now() };
       await dbSaveEpisode(ep); await refreshLibrary(); await playSavedEpisode(ep);
     } catch (err) { setStatus('Lỗi Gemini TTS: ' + err.message, 'err'); }
     finally { btnGenGemini.disabled = false; }
@@ -2348,7 +2245,7 @@
   }
 
   function resolveCueAt(ratio, nowMs) {
-    if (!cues.length) return { cueIdx: 0, cue: null, words: ['StoryCast', '3D', 'GPU'], activeWordIdx: -1 };
+    if (!cues.length) return { cueIdx: 0, cue: null, words: [], activeWordIdx: -1 };
     let cueIdx = cues.length - 1;
     for (let i = 0; i < cues.length; i++) {
       if (ratio >= cues[i].startRatio && ratio <= cues[i].endRatio) { cueIdx = i; break; }
@@ -2470,9 +2367,7 @@
       ratio = Math.max(0, Math.min(0.999, (audioEl.currentTime + off) / audioEl.duration));
       isPlaying = true;
     } else {
-      // Gentle preview loop cycling through cues when idle so 3D Director demo comes alive immediately
-      const cycleSec = Math.max(8, (cues.length || 1) * 2.4);
-      ratio = (timeSec % cycleSec) / cycleSec;
+      ratio = audioEl.duration ? Math.min(0.999, audioEl.currentTime / audioEl.duration) : 0;
     }
 
     const { cueIdx, cue, words, activeWordIdx } = resolveCueAt(ratio, nowMs);
@@ -2490,7 +2385,7 @@
     wordPulse *= isOfflineExport ? 0.86 : 0.90;
 
     // Apply Director JSON scene / mood / zoom / haptic / Rive triggers when entering a new scene!
-    if (cue && cue.sceneIdx !== lastDirectorSceneIdx) {
+    if (isPlaying && cue && cue.sceneIdx !== lastDirectorSceneIdx) {
       lastDirectorSceneIdx = cue.sceneIdx;
       if (cue.scene && SCENE_META[cue.scene] && cue.scene !== currentScene) {
         applyScene(cue.scene, false);
@@ -2520,9 +2415,8 @@
       drawCover(bgVideo, bgVideo.videoWidth, bgVideo.videoHeight, currentZoom);
     } else if (customBgType === 'image' && customBgImage) {
       drawCover(customBgImage, customBgImage.width, customBgImage.height, currentZoom * (1.03 + 0.02 * Math.sin(timeSec * 0.4)));
-    } else if (SCENE_META[currentScene]?.gpu && glReady) {
-      renderWebGLShader(currentScene, timeSec, energy, bass, wordPulse, gyroX, gyroY, currentZoom, currentMood);
-      ctx.drawImage(glCanvas, 0, 0, W, H);
+    } else if (SCENE_META[currentScene]?.gpu) {
+      if (renderWebGLShader(currentScene, timeSec, energy, bass, wordPulse, gyroX, gyroY, currentZoom, currentMood)) ctx.drawImage(glCanvas, 0, 0, W, H);
     } else if (currentScene === 'rive') {
       ctx.fillStyle = '#06060b'; ctx.fillRect(0, 0, W, H);
       if (riveState.loaded) {
@@ -2589,7 +2483,7 @@
     const capY = H * (isVertical ? 0.67 : 0.74);
     const waveY = H * (isVertical ? 0.85 : 0.90);
 
-    drawKineticCaptions(words, activeWordIdx, cue?.emphasisWord || '', capY, pal, cueAge, wordAge);
+    if (currentEp.mode !== 'none' && cues.length) drawKineticCaptions(words, activeWordIdx, cue?.emphasisWord || '', capY, pal, cueAge, wordAge);
     drawAudioWave(waveY, pal.accent, energy, timeSec);
 
     if (isPlaying || isOfflineExport) {
@@ -2599,7 +2493,7 @@
   }
 
   // Main live animation loop with real 35ms attack / 120ms release envelope + Auto-Ducking
-  let bgTimer = null;
+  let frameTimer = null;
   const startWall = performance.now();
 
   function liveTick() {
@@ -2644,15 +2538,21 @@
     renderCompositeFrame(timeSec, envEnergy, envBass, audioEl.duration || 0, false);
   }
 
-  function loop() {
+  function refreshFrame() {
+    clearTimeout(frameTimer);
+    if (exportState.active && exportState.mode === "webcodecs") return;
+    const recording = exportState.active && exportState.mode === "mediarecorder";
+    if (document.hidden && !recording && !document.pictureInPictureElement && !pipStreamReady) return;
     liveTick();
-    if (!document.hidden) requestAnimationFrame(loop);
+    if (recording || !audioEl.paused || (speech.active && !speech.paused) || (customBgType === "video" && !bgVideo.paused)) {
+      frameTimer = setTimeout(refreshFrame, recording ? 33 : 42);
+    }
   }
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { if (!bgTimer) bgTimer = setInterval(liveTick, 33); }
-    else { if (bgTimer) { clearInterval(bgTimer); bgTimer = null; } requestAnimationFrame(loop); }
-  });
-  requestAnimationFrame(loop);
+  function requestFrame() { clearTimeout(frameTimer); frameTimer = setTimeout(refreshFrame, 0); }
+  for (const event of ["click","change","visibilitychange","enterpictureinpicture","leavepictureinpicture"]) document.addEventListener(event, requestFrame, true);
+  for (const el of [audioEl, bgVideo]) for (const event of ["playing","pause","ended","seeked","loadeddata"]) el.addEventListener(event, requestFrame);
+  Object.values(builtInImages).forEach(im => im.addEventListener("load", requestFrame));
+  requestFrame();
 })();
 </script>
 </body>
