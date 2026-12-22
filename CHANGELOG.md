@@ -1,5 +1,11 @@
 # CHANGELOG · StoryCast v6 (Mobile 3D Shader & Director Studio)
 
+## Link chạy thật & Bản build APK
+
+- Cập nhật ngày 23/12/2026.
+- [Mở StoryCast v6 trên GitHub Pages](https://meowmetalrock-sudo.github.io/storycast-app/)
+- [Tải StoryCast v6 cho Android](https://github.com/meowmetalrock-sudo/storycast-app/releases/download/v6.0/StoryCast-Podcast-v6.apk)
+
 > **Tệp bàn giao duy nhất cho AI và GitHub.** Chỉ cần gửi tệp `CHANGELOG.md` này cho AI viết truyện hoặc AI lập trình để nắm trọn kiến trúc, hợp đồng JSON Đạo Diễn (`storycast.director.v1`), tích hợp Rive (`.riv`) và các bộ prompt chuẩn.
 
 ---
