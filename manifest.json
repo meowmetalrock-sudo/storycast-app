@@ -1,17 +1,17 @@
 {
   "id": "/?source=pwa",
-  "name": "StoryCast — 3D Shader & Director Podcast",
-  "short_name": "StoryCast",
-  "description": "Nghe truyện giọng Gemini dạng Podcast chạy nền với cửa sổ nổi PiP và phụ đề động.",
+  "name": "Trứng Gà Novel — Egg Novel",
+  "short_name": "Egg Novel",
+  "description": "Đọc & Nghe tiểu thuyết, truyện chat, podcast miễn phí 100% với Kinetic Ghost Subtitles, 3D Shader & Global Mode.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#040407",
-  "theme_color": "#040407",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "categories": [
-    "entertainment",
     "books",
+    "entertainment",
     "music"
   ],
   "icons": [

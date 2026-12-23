@@ -1,11 +1,54 @@
-# CHANGELOG · StoryCast v6.1 (Motion Comic + 3D Shader Director)
+# CHANGELOG · Egg Novel (Trứng Gà Novel) v7.0 — Big Update
 
 ## Link chạy thật & Bản build APK
 
-- Cập nhật ngày 23/12/2026.
-- [Mở StoryCast v6.1](https://meowmetalrock-sudo.github.io/storycast-app/)
-- [Tải APK v6.1](https://github.com/meowmetalrock-sudo/storycast-app/releases/download/v6.1/StoryCast-Podcast-v6.1.apk)
-- Bản phát hành giữ Mưa Đêm thay Cầu 3D và dừng vẽ khi đứng yên. Motion Comic nhận nhiều ảnh trong một lần chọn.
+- [Egg Novel trên web](https://meowmetalrock-sudo.github.io/storycast-app/) · [APK Android v7.0](https://github.com/meowmetalrock-sudo/storycast-app/releases/download/v7.0/EggNovel-v7.apk)
+- 23/12/2026 · Bản Android giữ mã ứng dụng StoryCast để cài đè. Vào Studio, dán chữ rồi chọn Lưu & Nghe Ngay để nghe nền bằng TTS hệ thống. Lưu file WAV trên Android 10 trở lên vào Download/EggNovel.
+- Phiên bản phát hành dùng Ghost làm cảnh nhẹ, bỏ Cầu 3D và demo tự chạy. Ảnh truyện được nạp theo vị trí phát. Dữ liệu cá nhân lưu trên thiết bị. Các mô tả tính năng bên dưới đến từ gói v7 của tác giả.
+
+
+
+> **Tệp bàn giao duy nhất cho AI lập trình, Designer và GitHub.** Hợp nhất toàn bộ đặc tả `Egg_Novel_Master_Spec_Final` (v3.0) lên nền tảng **StoryCast v6.2** (giữ nguyên tương thích `storycast.director.v1`, 3D WebGL Shaders, Motion Comic Multi-Image và WebCodecs MP4 Export).
+
+---
+
+## 1. Các hạng mục mới trong Big Update v7.0
+
+1. **Chế độ Global Mode (Tùy chọn đọc/nghe tiếng Anh cho khán giả khu vực):**
+   - Nút bật/tắt 1 chạm **`VN` / `Global`** ngay trên thanh đỉnh (và trong Hồ sơ).
+   - Tự động chuyển giao diện, kho truyện, Bảng Xếp Hạng (BXH) và bộ giọng đọc TTS (`vi-VN` ↔ `en-US`/`en-GB`), có thêm bộ lọc xem song ngữ `Tất cả (VN + EN)`.
+2. **Giao diện Luxury True OLED Dark Mode (`#000000`):**
+   - Tối ưu 100% nền tối OLED trên toàn bộ màn hình: Trang chủ Khám phá, BXH cột ngang 3 dòng (Top 1–2–3), Trình đọc Tiểu thuyết, **Truyện Chat (bong bóng tin nhắn)**, **Khung Đoạn Bình** và **Author Editor** (xử lý dứt điểm lỗi nền trắng ở đối thủ).
+   - Tìm kiếm tức thì theo tên, thể loại hoặc **`#SearchCode`** (VD: gõ `#1024` hoặc `#2001` nhảy thẳng vào truyện).
+3. **Hiệu ứng số 1 — Kinetic Ghost Subtitles (One-by-One + Ghost PiP):**
+   - Chữ bật từng từ một (`scale 1.20 → 1.0`, `opacity 0.22 → 1.0`, spring 120ms) đồng bộ giọng đọc kèm **Bộ Tiền Xử Lý Tiếng Việt (`VietnameseTtsNormalizer`)**: đổi số La Mã (`Chương XIV → Chương 14`), từ viết tắt (`ko/đc/nv9/vk/ck`), khoảng nghỉ `***` và đơn vị (`100km/h`, `50%`).
+   - Nút **Ghost PiP trong suốt** xuất chữ có viền mỏng + bóng mềm (`stroke + shadowLayer`) đọc rõ trên mọi nền app khác, giữ nguyên 3 engine 3D WebGL (`orb3d`, `wave3d`, `circuit`), Motion Comic Multi-Image (`scene: "image"`), 3 cảnh ảnh nền (`rain`, `ink`, `cassette`), Auto-Ducking BGM và Xuất MP4 WebCodecs.
+4. **Paste-to-Library Forever & Author Studio (OLED Dark Mode):**
+   - Dán truyện, tài liệu học tập hoặc JSON `storycast.director.v1` + chọn nhiều ảnh / audio → lưu vĩnh viễn vào IndexedDB offline.
+   - Tích hợp sẵn bộ lọc từ khóa 16+ và kiểm tra lặp cụm N-gram chống spam AI.
+5. **Hệ Cấp Bậc Toàn Cầu (`Egg → Dragon God`), Tag Tu Tiên 7 Cấp, Streak Freeze/Recovery 48h & 8 Mẫu Hối Chương DistroKid:**
+   - Tách riêng `Viewer_EXP` và `Author_EXP` (khó hơn 100–1000x). Bật Tag Tu Tiên hiển thị song song: `Dragon God (+halo) • Thánh Nhân tầng 7`.
+   - Chuỗi Streak nhân điểm Vote (`1.0x → 1.5x → 2.0x → 3.0x`), thẻ **Streak Freeze** tự động và **Khôi phục chuỗi 48h** (giải quyết nỗi đau mất chuỗi 400 ngày).
+   - Cờ tài chính tuân thủ `reward_payout_enabled = false`, `vip_enabled = false`, cấm tuyệt đối quảng cáo khi bấm Back.
+
+---
+
+## 2. Quy ước đường dẫn tệp cho Designer thay ảnh/video (Drop-in Ready)
+Khi Designer hoàn thành ảnh bìa hoặc video loop, chỉ cần chép vào thư mục `assets/` đúng tên tệp sau là app tự nhận:
+- `assets/cover-1024.jpg` — Bìa *30 Quy Tắc Sinh Tồn Tại Cổ Trạch Trạch U* (tỷ lệ 2:3, 800×1200)
+- `assets/cover-1025.jpg` — Bìa *Ta Dọn Rác Ở Hậu Viện Tu Tiên Giới* (2:3, 800×1200)
+- `assets/cover-1026.jpg` — Bìa *Canh Ba Đừng Trả Lời Tin Nhắn Của Người Đã Khuất* (2:3, 800×1200)
+- `assets/cover-2001.jpg` — Bìa Global EN *The Midnight Rules of Ward 13* (2:3, 800×1200)
+- `assets/cover-2002.jpg` — Bìa Global EN *Sherlock Holmes: A Scandal in Bohemia* (2:3, 800×1200)
+- `assets/cover-2006.jpg` — Bìa Global EN *Ashes of the Immortal Forge* (2:3, 800×1200)
+- `assets/bg-rain.jpg`, `assets/bg-ink.jpg`, `assets/bg-cassette.jpg` — 3 cảnh nền hiện có.
+
+
+---
+
+## Tài liệu tương thích và prompt v6.1
+
+# CHANGELOG · StoryCast v6.1 (Motion Comic + 3D Shader Director)
 
 > **Tệp bàn giao duy nhất cho AI và GitHub.** Chỉ cần gửi tệp `CHANGELOG.md` này cho AI viết truyện hoặc AI lập trình để nắm trọn kiến trúc, hợp đồng JSON Đạo Diễn (`storycast.director.v1`), tích hợp Rive (`.riv`) và các bộ prompt chuẩn.
 
