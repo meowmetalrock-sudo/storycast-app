@@ -1,19 +1,14 @@
 {
   "id": "/?source=pwa",
   "name": "Trứng Gà Novel — Egg Novel",
-  "short_name": "Egg Novel",
-  "description": "Đọc & Nghe tiểu thuyết, truyện chat, podcast miễn phí 100% với Kinetic Ghost Subtitles, 3D Shader & Global Mode.",
+  "short_name": "Trứng Gà Novel",
+  "description": "Đọc & Nghe tiểu thuyết miễn phí với giao diện sáng sạch, giọng AI và Chạy Nền / Mini Window.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#000000",
-  "theme_color": "#000000",
-  "categories": [
-    "books",
-    "entertainment",
-    "music"
-  ],
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
   "icons": [
     {
       "src": "./assets/icon-192.png",

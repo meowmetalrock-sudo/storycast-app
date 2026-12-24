@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eggnovel-v7.0.0';
+const CACHE_NAME = 'eggnovel-v8.3.0';
 const STATIC_ASSETS = [
   './assets/icon-192.png',
   './assets/icon-512.png',
